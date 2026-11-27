@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DriveMapping – Plattformskript-Generator</title>
+<style>
+  :root {
+    --blue: #4160AA;
+    --bg: #f5f6f8; --card: #ffffff; --text: #16181d; --muted: #5d6370;
+    --line: #dde0e6; --input: #ffffff; --code-bg: #f0f2f5;
+    --err: #b42318; --warn: #a15c07; --ok: #1f7a3f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --blue: #6f8fd8;
+      --bg: #15171b; --card: #1e2126; --text: #e8e8ec; --muted: #9aa0ab;
+      --line: #33373f; --input: #23272d; --code-bg: #121417;
+      --err: #f97066; --warn: #f5b546; --ok: #4ade80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+           padding: 14px 28px; background: var(--card); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 28px 48px; display: grid; gap: 20px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; text-transform: uppercase;
+       letter-spacing: .04em; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 0 6px 6px; }
+  td { padding: 4px 6px; vertical-align: top; }
+  td.letter { width: 84px; } td.del { width: 40px; }
+  td.user, td.pw { width: 19%; }
+  input, select { width: 100%; font: inherit; color: var(--text); background: var(--input);
+                  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  input:focus, select:focus { outline: 2px solid var(--blue); outline-offset: -1px; border-color: transparent; }
+  input.bad, select.bad { border-color: var(--err); }
+  input[type=checkbox] { width: auto; accent-color: var(--blue); }
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 7px 14px;
+           border: 1px solid var(--line); background: var(--input); color: var(--text); }
+  button:hover { border-color: var(--blue); }
+  button.primary { background: #4160AA; border-color: #4160AA; color: #fff; font-weight: 500; }
+  button.primary:disabled { opacity: .45; cursor: not-allowed; }
+  button.icon { padding: 5px 9px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; }
+  .row label { display: flex; align-items: center; gap: 8px; }
+  .row input[type=number] { width: 80px; }
+  .row input.file { width: 300px; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  .msgs { margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+  .msgs li.err { color: var(--err); } .msgs li.warn { color: var(--warn); }
+  .status { color: var(--ok); font-size: 13px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+  dt { color: var(--muted); } dd { margin: 0; font-weight: 500; }
+  pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+        padding: 14px; overflow: auto; max-height: 520px; font: 12px/1.5 ui-monospace, Consolas, monospace;
+        white-space: pre-wrap; overflow-wrap: anywhere; }
+  main > *, .grid2 > * { min-width: 0; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+  .form label { display: block; font-size: 13px; color: var(--muted); }
+  .form label > input, .form label > select { margin-top: 4px; }
+  .form label.wide { grid-column: 1 / -1; }
+  .form .opt { font-size: 12px; opacity: .8; margin-left: 4px; }
+  .form .opt:not(:empty)::before { content: "("; } .form .opt:not(:empty)::after { content: ")"; }
+  [hidden] { display: none !important; }
+  footer { max-width: 1100px; margin: 0 auto; padding: 0 28px 28px; color: var(--muted); font-size: 12.5px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>DriveMapping – Plattformskript-Generator</h1>
+    <p>Erzeugt ein Intune-Plattformskript, das ein Laufwerk nach <code>HKCU\Software\DriveMapping</code> schreibt.</p>
+  </div>
+</header>
+
+<main>
+  <div class="grid2">
+    <section>
+      <h2>Laufwerk</h2>
+      <div class="form">
+        <label>Aktion
+          <select id="mode">
+            <option value="add">Laufwerk hinzufügen / ändern</option>
+            <option value="remove">Laufwerk entfernen</option>
+          </select>
+        </label>
+        <label>Buchstabe <select id="letter"></select></label>
+        <label class="wide">UNC-Pfad <span class="opt" id="pathopt"></span>
+          <input id="path" placeholder="\\fileserver\freigabe" spellcheck="false"></label>
+        <label class="wide">Dateiname <input type="text" id="filename"></label>
+      </div>
+      <p class="hint" id="modehint"></p>
+      <ul class="msgs" id="msgs"></ul>
+    </section>
+
+    <section>
+      <h2>Intune-Plattformskript</h2>
+      <dl>
+        <dt>Geräte › Skripts</dt><dd>Hinzufügen › Windows 10 und höher, ein Skript je Laufwerk</dd>
+        <dt>Mit Anmeldeinformationen des Benutzers ausführen</dt><dd>Ja</dd>
+        <dt>Skriptsignaturprüfung erzwingen</dt><dd>Nein</dd>
+        <dt>In 64-Bit-PowerShell-Host ausführen</dt><dd>Ja</dd>
+        <dt>Zuweisung</dt><dd>Benutzergruppe, die dieses Laufwerk bekommen soll</dd>
+      </dl>
+      <p class="hint">Voraussetzung: <code>Invoke-DriveMapping.ps1 -Install</code> ist auf dem Gerät installiert (Win32-App).
+        Das Plattformskript pflegt nur die Konfiguration; verbunden wird durch die geplante Aufgabe von <code>Invoke-DriveMapping.ps1</code> bei Anmeldung und Netzwerkänderung.</p>
+    </section>
+  </div>
+
+  <section>
+    <h2>Vorschau</h2>
+    <pre id="preview"></pre>
+    <div class="actions">
+      <button class="primary" id="download">Herunterladen</button>
+      <button id="copy">Kopieren</button>
+      <button id="load">Vorhandenes Skript laden …</button>
+      <input type="file" id="loadfile" accept=".ps1" hidden>
+      <span class="status" id="status"></span>
+    </div>
+    <p class="hint">Die Anmeldung an der Freigabe läuft mit den Windows-Anmeldedaten des Benutzers (Kerberos/SSO).</p>
+  </section>
+</main>
+
+<footer>Powered by WENDE.IT · Marco Wende</footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const LETTERS = 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const esc = s => String(s).replace(/'/g, "''");          // PowerShell-Single-Quote
+  const html = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let filenameTouched = false;
+
+  $('letter').innerHTML = LETTERS.map(l => `<option${l === 'H' ? ' selected' : ''}>${l}</option>`).join('');
+
+  function config() {
+    return {
+      mode: $('mode').value, letter: $('letter').value,
+      path: $('path').value.trim().replace(/\\+$/, ''),
+    };
+  }
+
+  function validate(c) {
+    const errs = [], warns = [];
+    const unc = /^\\\\[^\\]+\\[^\\]+/;
+    if (c.mode === 'add') {
+      if (!c.path) errs.push('Pfad fehlt.');
+      else if (!unc.test(c.path)) errs.push('Pfad muss die Form \\\\server\\freigabe haben.');
+    } else if (c.path && !unc.test(c.path)) {
+      errs.push('Pfad muss die Form \\\\server\\freigabe haben.');
+    }
+    $('path').classList.toggle('bad', errs.some(e => e.startsWith('Pfad')));
+    $('msgs').innerHTML = errs.map(e => `<li class="err">${html(e)}</li>`).join('') +
+                          warns.map(e => `<li class="warn">${html(e)}</li>`).join('');
+    return errs.length === 0;
+  }
+
+  const header = (c, stamp, json, what) => [
+`<#`,
+`.SYNOPSIS`,
+`    DriveMapping – ${what}`,
+``,
+`.DESCRIPTION`,
+`    Ändert nur ${c.letter}: unter HKCU\\Software\\DriveMapping\\Drives.`,
+`    Erzeugt am ${stamp} mit DriveMapping-Generator.html.`,
+``,
+`    Intune › Geräte › Skripts:`,
+`      Mit Anmeldeinformationen des Benutzers ausführen  = Ja`,
+`      Skriptsignaturprüfung erzwingen                   = Nein`,
+`      In 64-Bit-PowerShell-Host ausführen               = Ja`,
+`#>`,
+`# Generator-Config: ${json}`,
+``,
+`$ErrorActionPreference = 'Stop'`,
+`$Root      = 'HKCU:\\Software\\DriveMapping'`,
+`$DriveKey  = Join-Path $Root 'Drives\\${c.letter}'`];
+
+  function buildAdd(c, stamp, json) {
+    return [
+...header(c, stamp, json, `Laufwerk ${c.letter}: hinzufügen (Intune-Plattformskript)`),
+`$Letter = '${c.letter}'`,
+`$Path   = '${esc(c.path)}'`,
+``,
+`try {`,
+`    $drivesKey = Join-Path $Root 'Drives'`,
+`    if (-not (Test-Path $drivesKey)) { New-Item -Path $drivesKey -Force | Out-Null }`,
+``,
+`    # Nur schreiben, wenn der Buchstabe fehlt oder auf einen anderen Pfad zeigt`,
+`    $current = $null`,
+`    if (Test-Path $DriveKey) { $current = (Get-ItemProperty -Path $DriveKey -ErrorAction SilentlyContinue).Path }`,
+`    if ($current -and $current.TrimEnd('\\') -ieq $Path) {`,
+`        Write-Output "Konfiguration $($Letter): -> $Path ist bereits vorhanden, unverändert."`,
+`    } else {`,
+`        if ($current) { Write-Output "Konfiguration $($Letter): zeigte auf $current, wird überschrieben." }`,
+`        if (-not (Test-Path $DriveKey)) { New-Item -Path $DriveKey | Out-Null }`,
+`        New-ItemProperty -Path $DriveKey -Name 'Path' -Value $Path -PropertyType String -Force | Out-Null`,
+`        New-ItemProperty -Path $DriveKey -Name 'ConfigGenerated' -Value '${stamp}' -PropertyType String -Force | Out-Null`,
+`        Write-Output "Konfiguration $($Letter): -> $Path geschrieben."`,
+`    }`,
+`}`,
+`catch {`,
+`    Write-Error "Konfiguration konnte nicht geschrieben werden: $($_.Exception.Message)"`,
+`    exit 1`,
+`}`,
+``,
+`# Verbinden übernimmt die geplante Aufgabe von Invoke-DriveMapping.ps1`,
+`# bei der nächsten Anmeldung oder Netzwerkänderung.`,
+`exit 0`,
+``].join("\r\n");
+  }
+
+  function buildRemove(c, stamp, json) {
+    return [
+...header(c, stamp, json, `Laufwerk ${c.letter}: entfernen (Intune-Plattformskript)`),
+`$Letter = '${c.letter}'`,
+`$Path   = '${esc(c.path)}'   # leer = Pfad aus der Registry nehmen`,
+``,
+`try {`,
+`    if (Test-Path $DriveKey) {`,
+`        if (-not $Path) { $Path = (Get-ItemProperty -Path $DriveKey).Path }`,
+`        Remove-Item -Path $DriveKey -Recurse -Force`,
+`        Write-Output "$DriveKey entfernt."`,
+`    } else {`,
+`        Write-Output "$DriveKey ist nicht vorhanden."`,
+`    }`,
+`}`,
+`catch {`,
+`    Write-Error "Konfiguration konnte nicht entfernt werden: $($_.Exception.Message)"`,
+`    exit 1`,
+`}`,
+``,
+`# Laufwerk nur trennen, wenn es noch auf diesen Pfad zeigt`,
+`if ($Path) {`,
+`    $target = [Environment]::ExpandEnvironmentVariables($Path).TrimEnd('\\')`,
+`    $net = New-Object -ComObject WScript.Network`,
+`    $drives = $net.EnumNetworkDrives()`,
+`    for ($i = 0; $i -lt $drives.Count(); $i += 2) {`,
+`        if ($drives.Item($i).TrimEnd(':') -ieq $Letter -and $drives.Item($i + 1).TrimEnd('\\') -ieq $target) {`,
+`            try {`,
+`                $net.RemoveNetworkDrive("$($Letter):", $true, $true)`,
+`                Write-Output "$($Letter): getrennt."`,
+`            } catch {`,
+`                Write-Output "$($Letter): konnte nicht getrennt werden: $($_.Exception.Message)"`,
+`            }`,
+`        }`,
+`    }`,
+`}`,
+`exit 0`,
+``].join("\r\n");
+  }
+
+  function build() {
+    const c = config();
+    const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const saved = c.mode === 'add' ? c : { mode: c.mode, letter: c.letter, path: c.path };
+    const json = btoa(unescape(encodeURIComponent(JSON.stringify(saved))));
+    return c.mode === 'add' ? buildAdd(c, stamp, json) : buildRemove(c, stamp, json);
+  }
+
+  function update() {
+    const c = config();
+    const add = c.mode === 'add';
+    $('pathopt').textContent = add ? '' : 'optional';
+    $('modehint').textContent = add
+      ? `Prüft, ob ${c.letter}: schon mit diesem Pfad konfiguriert ist; ein abweichender Pfad wird überschrieben. Verbunden wird bei der nächsten Anmeldung oder Netzwerkänderung durch Invoke-DriveMapping.ps1. Andere Laufwerke bleiben unverändert.`
+      : `Löscht ${c.letter}: aus der Konfiguration und trennt das Laufwerk, wenn es noch auf den Pfad zeigt. Ohne Pfad wird der Pfad aus der Registry genommen.`;
+    if (!filenameTouched) $('filename').value = `DriveMapping-${c.letter}${add ? '' : '-entfernen'}.ps1`;
+    const ok = validate(c);
+    $('preview').textContent = build();
+    $('download').disabled = !ok;
+    $('status').textContent = '';
+  }
+
+  ['mode', 'letter', 'path']
+    .forEach(id => $(id).addEventListener('input', update));
+  $('filename').addEventListener('input', () => { filenameTouched = true; });
+
+  $('download').addEventListener('click', () => {
+    if (!validate(config())) return;
+    let name = $('filename').value.trim() || `DriveMapping-${$('letter').value}.ps1`;
+    if (!/\.ps1$/i.test(name)) name += '.ps1';
+    // UTF-8 mit BOM, damit Windows PowerShell 5.1 Umlaute richtig liest
+    const blob = new Blob(['\ufeff' + build()], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    $('status').textContent = `${name} gespeichert.`;
+  });
+
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(build()); $('status').textContent = 'In die Zwischenablage kopiert.'; }
+    catch { $('status').textContent = 'Kopieren nicht möglich, bitte aus der Vorschau markieren.'; }
+  });
+
+  $('load').addEventListener('click', () => $('loadfile').click());
+  $('loadfile').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const m = (await f.text()).match(/# Generator-Config: ([A-Za-z0-9+/=]+)/);
+    e.target.value = '';
+    if (!m) { $('status').textContent = 'Keine Generator-Konfiguration in der Datei gefunden.'; return; }
+    try {
+      const c = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+      const d = c.drives ? c.drives[0] : c;               // ältere Skripte mit Liste: erstes Laufwerk
+      $('mode').value = c.mode || 'add';
+      $('letter').value = d.letter; $('path').value = d.path || '';
+      $('filename').value = f.name; filenameTouched = true;
+      update();
+      $('status').textContent = c.drives && c.drives.length > 1
+        ? `${f.name} enthielt ${c.drives.length} Laufwerke, geladen wurde nur ${d.letter}:.` : `${f.name} geladen.`;
+    } catch { $('status').textContent = 'Konfiguration in der Datei ist beschädigt.'; }
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>
