@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>DriveMapping</displayName>
+  <description>Network drive mapping for Invoke-DriveMapping.ps1</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_Win10_21H2">At least Windows 10 21H2 with Invoke-DriveMapping.ps1 installed</string>
+      <string id="Cat_DriveMapping">Network drives (DriveMapping)</string>
+      <string id="Cat_DriveMapping_Help">Settings for Invoke-DriveMapping.ps1. The script runs as a scheduled task at sign-in and whenever the network changes and maps the drives configured here.</string>
+      <string id="Cat_Drives">Drives</string>
+      <string id="Settings">General settings</string>
+      <string id="Settings_Help">Controls the behaviour of Invoke-DriveMapping.ps1 for this user.
+
+Enabled: drives are mapped. The options below apply.
+Disabled: Invoke-DriveMapping.ps1 does not map any drives for this user.
+Not configured: drives are mapped with the default settings (not persistent, 10 attempts, 6 seconds apart).
+
+Persistent connection: the mapping is kept after sign-out.
+Attempts and wait time: how often and at which interval the script checks whether the file server is reachable on TCP 445 before giving up until the next trigger.</string>
+      <string id="Drive_Help">Maps the drive letter to a network share.
+
+Enabled: enter the UNC path, for example \\fileserver\share or \\fileserver\home$\%USERNAME%. Environment variables are resolved when the drive is mapped. If the letter is mapped to a different path, the old connection is removed and replaced.
+Disabled or not configured: this policy does not map the letter. A connection that already exists is kept until sign-out.
+
+Authentication always uses the user's Windows credentials (Kerberos/SSO). Drives configured here take precedence over a platform script for the same letter.</string>
+      <string id="Drive_D">Drive D:</string>
+      <string id="Drive_E">Drive E:</string>
+      <string id="Drive_F">Drive F:</string>
+      <string id="Drive_G">Drive G:</string>
+      <string id="Drive_H">Drive H:</string>
+      <string id="Drive_I">Drive I:</string>
+      <string id="Drive_J">Drive J:</string>
+      <string id="Drive_K">Drive K:</string>
+      <string id="Drive_L">Drive L:</string>
+      <string id="Drive_M">Drive M:</string>
+      <string id="Drive_N">Drive N:</string>
+      <string id="Drive_O">Drive O:</string>
+      <string id="Drive_P">Drive P:</string>
+      <string id="Drive_Q">Drive Q:</string>
+      <string id="Drive_R">Drive R:</string>
+      <string id="Drive_S">Drive S:</string>
+      <string id="Drive_T">Drive T:</string>
+      <string id="Drive_U">Drive U:</string>
+      <string id="Drive_V">Drive V:</string>
+      <string id="Drive_W">Drive W:</string>
+      <string id="Drive_X">Drive X:</string>
+      <string id="Drive_Y">Drive Y:</string>
+      <string id="Drive_Z">Drive Z:</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="Settings">
+        <checkBox refId="MapPersistent" defaultChecked="false">Keep connection after sign-out</checkBox>
+        <decimalTextBox refId="RetryCount" defaultValue="10" spinStep="1">Attempts until the server is reachable:</decimalTextBox>
+        <decimalTextBox refId="RetryDelaySec" defaultValue="6" spinStep="1">Seconds between attempts:</decimalTextBox>
+      </presentation>
+      <presentation id="Drive">
+        <textBox refId="Path">
+          <label>UNC path:</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

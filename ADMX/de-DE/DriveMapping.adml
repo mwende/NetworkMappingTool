@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>DriveMapping</displayName>
+  <description>Netzlaufwerkszuordnung für Invoke-DriveMapping.ps1</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_Win10_21H2">Mindestens Windows 10 21H2 mit installiertem Invoke-DriveMapping.ps1</string>
+      <string id="Cat_DriveMapping">Netzlaufwerke (DriveMapping)</string>
+      <string id="Cat_DriveMapping_Help">Einstellungen für Invoke-DriveMapping.ps1. Das Skript läuft als geplante Aufgabe bei der Anmeldung und bei jeder Netzwerkänderung und verbindet die hier konfigurierten Laufwerke.</string>
+      <string id="Cat_Drives">Laufwerke</string>
+      <string id="Settings">Allgemeine Einstellungen</string>
+      <string id="Settings_Help">Steuert das Verhalten von Invoke-DriveMapping.ps1 für diesen Benutzer.
+
+Aktiviert: Laufwerke werden verbunden. Die Optionen unten gelten.
+Deaktiviert: Invoke-DriveMapping.ps1 verbindet für diesen Benutzer keine Laufwerke.
+Nicht konfiguriert: Laufwerke werden mit den Standardwerten verbunden (nicht dauerhaft, 10 Versuche im Abstand von 6 Sekunden).
+
+Verbindung dauerhaft speichern: Die Zuordnung bleibt nach der Abmeldung erhalten.
+Versuche und Wartezeit: Wie oft und in welchem Abstand das Skript prüft, ob der Dateiserver über TCP 445 erreichbar ist, bevor es bis zum nächsten Auslöser aufgibt.</string>
+      <string id="Drive_Help">Verbindet den Laufwerksbuchstaben mit einer Netzwerkfreigabe.
+
+Aktiviert: UNC-Pfad eintragen, zum Beispiel \\fileserver\freigabe oder \\fileserver\home$\%USERNAME%. Umgebungsvariablen werden beim Verbinden aufgelöst. Ist der Buchstabe mit einem anderen Pfad verbunden, wird die alte Verbindung getrennt und ersetzt.
+Deaktiviert oder nicht konfiguriert: Diese Richtlinie verbindet den Buchstaben nicht. Eine bestehende Verbindung bleibt bis zur Abmeldung erhalten.
+
+Die Anmeldung läuft immer mit den Windows-Anmeldedaten des Benutzers (Kerberos/SSO). Hier konfigurierte Laufwerke haben Vorrang vor einem Plattformskript für denselben Buchstaben.</string>
+      <string id="Drive_D">Laufwerk D:</string>
+      <string id="Drive_E">Laufwerk E:</string>
+      <string id="Drive_F">Laufwerk F:</string>
+      <string id="Drive_G">Laufwerk G:</string>
+      <string id="Drive_H">Laufwerk H:</string>
+      <string id="Drive_I">Laufwerk I:</string>
+      <string id="Drive_J">Laufwerk J:</string>
+      <string id="Drive_K">Laufwerk K:</string>
+      <string id="Drive_L">Laufwerk L:</string>
+      <string id="Drive_M">Laufwerk M:</string>
+      <string id="Drive_N">Laufwerk N:</string>
+      <string id="Drive_O">Laufwerk O:</string>
+      <string id="Drive_P">Laufwerk P:</string>
+      <string id="Drive_Q">Laufwerk Q:</string>
+      <string id="Drive_R">Laufwerk R:</string>
+      <string id="Drive_S">Laufwerk S:</string>
+      <string id="Drive_T">Laufwerk T:</string>
+      <string id="Drive_U">Laufwerk U:</string>
+      <string id="Drive_V">Laufwerk V:</string>
+      <string id="Drive_W">Laufwerk W:</string>
+      <string id="Drive_X">Laufwerk X:</string>
+      <string id="Drive_Y">Laufwerk Y:</string>
+      <string id="Drive_Z">Laufwerk Z:</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="Settings">
+        <checkBox refId="MapPersistent" defaultChecked="false">Verbindung nach der Abmeldung behalten</checkBox>
+        <decimalTextBox refId="RetryCount" defaultValue="10" spinStep="1">Versuche, bis der Server erreichbar ist:</decimalTextBox>
+        <decimalTextBox refId="RetryDelaySec" defaultValue="6" spinStep="1">Sekunden zwischen den Versuchen:</decimalTextBox>
+      </presentation>
+      <presentation id="Drive">
+        <textBox refId="Path">
+          <label>UNC-Pfad:</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

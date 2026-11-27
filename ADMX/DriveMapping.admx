@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DriveMapping – Konfiguration für Invoke-DriveMapping.ps1 (https://github.com/mwende/NetworkMappingTool) -->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="drivemapping" namespace="WendeIT.Policies.DriveMapping" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_Win10_21H2" displayName="$(string.SUPPORTED_Win10_21H2)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="DriveMapping" displayName="$(string.Cat_DriveMapping)" explainText="$(string.Cat_DriveMapping_Help)" />
+    <category name="Drives" displayName="$(string.Cat_Drives)">
+      <parentCategory ref="DriveMapping" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="Settings" class="User" displayName="$(string.Settings)" explainText="$(string.Settings_Help)" presentation="$(presentation.Settings)" key="Software\Policies\DriveMapping" valueName="Enabled">
+      <parentCategory ref="DriveMapping" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+      <elements>
+        <boolean id="MapPersistent" valueName="MapPersistent">
+          <trueValue><decimal value="1" /></trueValue>
+          <falseValue><decimal value="0" /></falseValue>
+        </boolean>
+        <decimal id="RetryCount" valueName="RetryCount" minValue="1" maxValue="100" required="true" />
+        <decimal id="RetryDelaySec" valueName="RetryDelaySec" minValue="1" maxValue="300" required="true" />
+      </elements>
+    </policy>
+    <policy name="Drive_D" class="User" displayName="$(string.Drive_D)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\D">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_E" class="User" displayName="$(string.Drive_E)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\E">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_F" class="User" displayName="$(string.Drive_F)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\F">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_G" class="User" displayName="$(string.Drive_G)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\G">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_H" class="User" displayName="$(string.Drive_H)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\H">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_I" class="User" displayName="$(string.Drive_I)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\I">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_J" class="User" displayName="$(string.Drive_J)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\J">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_K" class="User" displayName="$(string.Drive_K)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\K">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_L" class="User" displayName="$(string.Drive_L)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\L">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_M" class="User" displayName="$(string.Drive_M)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\M">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_N" class="User" displayName="$(string.Drive_N)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\N">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_O" class="User" displayName="$(string.Drive_O)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\O">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_P" class="User" displayName="$(string.Drive_P)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\P">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_Q" class="User" displayName="$(string.Drive_Q)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\Q">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_R" class="User" displayName="$(string.Drive_R)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\R">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_S" class="User" displayName="$(string.Drive_S)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\S">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_T" class="User" displayName="$(string.Drive_T)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\T">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_U" class="User" displayName="$(string.Drive_U)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\U">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_V" class="User" displayName="$(string.Drive_V)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\V">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_W" class="User" displayName="$(string.Drive_W)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\W">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_X" class="User" displayName="$(string.Drive_X)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\X">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_Y" class="User" displayName="$(string.Drive_Y)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\Y">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+    <policy name="Drive_Z" class="User" displayName="$(string.Drive_Z)" explainText="$(string.Drive_Help)" presentation="$(presentation.Drive)" key="Software\Policies\DriveMapping\Drives\Z">
+      <parentCategory ref="Drives" />
+      <supportedOn ref="SUPPORTED_Win10_21H2" />
+      <elements>
+        <text id="Path" valueName="Path" required="true" maxLength="260" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

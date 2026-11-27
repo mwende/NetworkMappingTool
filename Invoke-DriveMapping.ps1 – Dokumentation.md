@@ -4,13 +4,18 @@ Nov 27, 2026 · @Marco Wende
 
 ## Überblick
 
-`Invoke-DriveMapping.ps1` verbindet Netzlaufwerke für den angemeldeten Benutzer und ersetzt das [Intune Network Drive Mapping Tool](https://github.com/Weatherlights/Intune-Network-Drive-Mapping-Tool) ohne Store-App. Die Laufwerke kommen aus einem eigenen Registry-Key, den je Laufwerk ein Intune-Plattformskript schreibt. Diese Plattformskripte werden mit `DriveMapping-Generator.html` erzeugt. Den alten Key des Original-Tools (`weatherlights.com`) und das ADMX-Profil verwendet das Skript nicht mehr.
+`Invoke-DriveMapping.ps1` verbindet Netzlaufwerke für den angemeldeten Benutzer und ersetzt das [Intune Network Drive Mapping Tool](https://github.com/Weatherlights/Intune-Network-Drive-Mapping-Tool) ohne Store-App. Die Laufwerke werden auf einem von zwei Wegen konfiguriert, die sich auch kombinieren lassen:
 
-- Liest die Konfiguration aus `HKCU\Software\DriveMapping`, sonst aus einer Liste im Skript.
+- **Plattformskripte**, je Laufwerk eines, erzeugt mit `DriveMapping-Generator.html`. Sie schreiben nach `HKCU\Software\DriveMapping`.
+- **ADMX-Vorlage** `ADMX\DriveMapping.admx` mit einer Richtlinie je Laufwerksbuchstabe. Sie schreibt nach `HKCU\Software\Policies\DriveMapping`.
+
+Den alten Key des Original-Tools (`weatherlights.com`) und dessen ADMX verwendet das Skript nicht mehr.
+
+- Liest die Konfiguration aus `HKCU\Software\Policies\DriveMapping` und `HKCU\Software\DriveMapping`, sonst aus einer Liste im Skript.
 - Prüft vor jedem Verbinden, ob der Server auf Port 445 erreichbar ist, und versucht es sonst erneut.
 - Verbindet über `WScript.Network.MapNetworkDrive`, dieselbe Windows-API (`WNetAddConnection2`) wie das Original.
 - Läuft als geplante Aufgabe bei Anmeldung und bei jeder neuen Netzwerkverbindung, zum Beispiel VPN oder WLAN-Wechsel.
-- Ändert nur die konfigurierten Laufwerksbuchstaben. `Invoke-DriveMapping.ps1` selbst schreibt und löscht keine Registry-Werte; das macht nur das Plattformskript.
+- Ändert nur die konfigurierten Laufwerksbuchstaben. `Invoke-DriveMapping.ps1` selbst schreibt und löscht keine Registry-Werte; das machen Plattformskript bzw. Richtlinie.
 
 ## Voraussetzungen
 
@@ -22,14 +27,15 @@ Nov 27, 2026 · @Marco Wende
 
 ## Konfiguration
 
-Das Skript sucht die Laufwerkszuordnungen in dieser Reihenfolge und nimmt die erste Quelle, die existiert.
+Das Skript liest zwei Quellen mit gleichem Aufbau und führt die Laufwerke zusammen. Bei gleichem Buchstaben gewinnt die ADMX-Richtlinie. Nur wenn beide Quellen kein Laufwerk liefern, nimmt es die Liste im Skript.
 
-| Reihenfolge | Quelle | Format |
+| Quelle | Geschrieben von | Format |
 | --- | --- | --- |
-| 1 | `HKCU\Software\DriveMapping\Drives\<Buchstabe>` | Unterschlüssel je Laufwerk mit dem Wert `Path` (REG_SZ) |
-| 2 | `$FallbackMappings` im Skript | `@{ Letter = 'H'; Path = '\\fileserver\home$\%USERNAME%' }` |
+| `HKCU\Software\Policies\DriveMapping\Drives\<Buchstabe>` | ADMX-Vorlage (Intune oder Gruppenrichtlinie) | Unterschlüssel je Laufwerk mit dem Wert `Path` (REG_SZ) |
+| `HKCU\Software\DriveMapping\Drives\<Buchstabe>` | Plattformskript aus dem Generator | wie oben |
+| `$FallbackMappings` im Skript | von Hand | `@{ Letter = 'H'; Path = '\\fileserver\home$\%USERNAME%' }` |
 
-Umgebungsvariablen im Pfad wie `%USERNAME%` werden beim Verbinden aufgelöst. Diese Werte unter `HKCU\Software\DriveMapping` steuern das Verhalten. Der Generator schreibt sie nicht; ohne Eintrag gelten die Standardwerte. Abweichende Werte lassen sich bei Bedarf von Hand oder per eigenem Skript setzen.
+Umgebungsvariablen im Pfad wie `%USERNAME%` werden beim Verbinden aufgelöst. Diese Werte steuern das Verhalten. Das Skript sucht sie zuerst unter `HKCU\Software\Policies\DriveMapping`, dann unter `HKCU\Software\DriveMapping`, sonst gilt der Standardwert. Setzen lassen sie sich mit der ADMX-Richtlinie „Allgemeine Einstellungen“; der Generator schreibt sie nicht.
 
 | Wert | Typ | Standard | Wirkung |
 | --- | --- | --- | --- |
@@ -69,6 +75,41 @@ Der Vergleich ignoriert Groß-/Kleinschreibung und einen abschließenden `\`. Ei
 
 Wird ein Laufwerk nicht mehr gebraucht, reicht es nicht, das Plattformskript in Intune zu löschen; der Registry-Eintrag bleibt dann bestehen. Stattdessen ein Entfernen-Skript für diesen Buchstaben an dieselbe Gruppe verteilen.
 
+### Alternative: ADMX-Vorlage
+
+Statt mit Plattformskripten lassen sich die Laufwerke als Richtlinie konfigurieren, in Intune als importierte administrative Vorlage oder lokal bzw. in der Domäne per Gruppenrichtlinie.
+
+| Datei | Inhalt |
+| --- | --- |
+| `ADMX\DriveMapping.admx` | Richtlinien (Benutzerkonfiguration) |
+| `ADMX\en-US\DriveMapping.adml` | Texte Englisch, für den Intune-Import Pflicht |
+| `ADMX\de-DE\DriveMapping.adml` | Texte Deutsch, für Gruppenrichtlinien-Editor auf deutschem Windows |
+
+Die Richtlinien stehen unter **Benutzerkonfiguration › Administrative Vorlagen › Netzlaufwerke (DriveMapping)**:
+
+| Richtlinie | Wirkung |
+| --- | --- |
+| Allgemeine Einstellungen | Aktiviert: `Enabled = 1` und die Optionen dauerhaft speichern, Versuche, Wartezeit. Deaktiviert: `Enabled = 0`, es werden keine Laufwerke verbunden. |
+| Laufwerke › Laufwerk D: … Z: | Aktiviert: UNC-Pfad für diesen Buchstaben. Deaktiviert oder nicht konfiguriert: Buchstabe wird von dieser Richtlinie nicht verbunden. |
+
+Weil jeder Buchstabe eine eigene Richtlinie ist, kann jedes Intune-Profil andere Laufwerke an andere Gruppen verteilen, z. B. ein Profil „Laufwerk S: Vertrieb“ für die Vertriebsgruppe. Zwei Profile, die denselben Buchstaben für denselben Benutzer setzen, führen in Intune zu einem Konflikt.
+
+**Import in Intune:** Geräte › Konfiguration › Importieren von ADMX. Zuerst `DriveMapping.admx` mit `en-US\DriveMapping.adml` hochladen; die Vorlage braucht keine weiteren ADMX-Dateien. Danach ein Profil anlegen (Windows 10 und höher › Vorlagen › Importierte administrative Vorlagen), die gewünschten Richtlinien setzen und einer Benutzergruppe zuweisen. Intune zeigt die englischen Texte.
+
+**Gruppenrichtlinie:** `DriveMapping.admx` nach `PolicyDefinitions` kopieren (lokal `C:\Windows\PolicyDefinitions` oder im Central Store `\\<domäne>\SYSVOL\<domäne>\Policies\PolicyDefinitions`), die ADML-Dateien in die passenden Sprachordner.
+
+Unterschiede zu den Plattformskripten:
+
+| Thema | Plattformskript | ADMX-Vorlage |
+| --- | --- | --- |
+| Registry-Key | `HKCU\Software\DriveMapping` | `HKCU\Software\Policies\DriveMapping` |
+| Vom Benutzer änderbar | ja | nein, nur lesbar |
+| Laufwerk entfernen | eigenes Entfernen-Skript nötig | Richtlinie zurücknehmen; der Eintrag wird entfernt |
+| Änderung ausrollen | Skriptdatei in Intune ersetzen | Wert im Profil ändern |
+| Allgemeine Einstellungen | nicht vorgesehen | Richtlinie „Allgemeine Einstellungen“ |
+
+Wird eine Laufwerksrichtlinie zurückgenommen, verbindet `Invoke-DriveMapping.ps1` den Buchstaben nicht mehr. Eine bestehende Verbindung bleibt aber bis zur Abmeldung bestehen, bei `MapPersistent = 1` dauerhaft; das Skript trennt nie selbst.
+
 ## Bereitstellung über Intune
 
 Empfohlen ist eine Win32-App, weil Intune dort Parameter, Erkennung und Deinstallation sauber abbildet.
@@ -93,6 +134,8 @@ Die Konfiguration der Laufwerke kommt über das generierte Plattformskript (Ger�
 
 Ein Intune-Skript je Laufwerk anlegen, benannt z. B. „DriveMapping S: Vertrieb“. Intune führt ein Plattformskript je Benutzer nur einmal aus und bei einem Fehler bis zu dreimal erneut. Für eine Änderung im Generator ein neues Skript erzeugen und die Datei im bestehenden Intune-Skript ersetzen; danach läuft es erneut. Zwei Skripte für denselben Buchstaben an denselben Benutzer überschreiben sich gegenseitig.
 
+Alternativ zu den Plattformskripten kommt die Konfiguration über die eigene ADMX-Vorlage (siehe „Alternative: ADMX-Vorlage“).
+
 Beim Umstieg vom Original-Tool das ADMX-Profil (`weatherlights.com`) in Intune nicht mehr zuweisen.
 
 `-Install` legt Folgendes an:
@@ -111,7 +154,7 @@ Beim Umstieg vom Original-Tool das ADMX-Profil (`weatherlights.com`) in Intune n
 flowchart TD
     A([Auslöser: Anmeldung, Netzwerkänderung oder Verknüpfung]) --> B{Enabled = 0?}
     B -- ja --> Z([Ende, Exit 0])
-    B -- nein --> C[Laufwerke aus HKCU\Software\DriveMapping\Drives lesen]
+    B -- nein --> C[Laufwerke aus Policies\DriveMapping und DriveMapping lesen, Richtlinie gewinnt]
     C --> D{Buchstabe schon mit diesem Pfad verbunden?}
     D -- ja --> OK([fertig])
     D -- nein --> E{Server auf TCP 445 erreichbar?}
@@ -137,7 +180,7 @@ Das Log liegt pro Benutzer unter `%LOCALAPPDATA%\DriveMapping\DriveMapping.log` 
 
 | Log-Meldung | Ursache | Abhilfe |
 | --- | --- | --- |
-| `Keine Laufwerkszuordnungen konfiguriert` | Kein Key `HKCU\Software\DriveMapping\Drives` und leere Fallback-Liste | Plattformskript dem Benutzer zuweisen, Intune-Sync abwarten |
+| `Keine Laufwerkszuordnungen konfiguriert` | Weder unter `HKCU\Software\Policies\DriveMapping\Drives` noch unter `HKCU\Software\DriveMapping\Drives` ein Laufwerk, Fallback-Liste leer | Plattformskript oder ADMX-Profil dem Benutzer zuweisen, Intune-Sync abwarten |
 | `(445) nicht erreichbar` | Kein Netz, VPN noch nicht verbunden, Firewall | Der Netzwerk-Auslöser startet das Skript nach dem VPN-Aufbau erneut |
 | `durch ein lokales Laufwerk belegt` | Buchstabe von USB-Stick, Kartenleser oder Partition belegt | Anderen Buchstaben wählen |
 | `Fehler beim Verbinden …` | Rechte, falscher Pfad, Anmeldedaten | Pfad im Explorer testen, Fehlertext prüfen |
@@ -146,7 +189,7 @@ Nützliche Prüfungen:
 
 - Aufgabe manuell starten: `Start-ScheduledTask -TaskName 'Network Drive Mapping'`
 - Letztes Ergebnis: `Get-ScheduledTaskInfo -TaskName 'Network Drive Mapping'`
-- Konfiguration ansehen: `Get-ItemProperty 'HKCU:\Software\DriveMapping'; Get-ChildItem 'HKCU:\Software\DriveMapping\Drives' | Get-ItemProperty`
+- Konfiguration ansehen: `'HKCU:\Software\Policies\DriveMapping','HKCU:\Software\DriveMapping' | % { Get-ItemProperty $_ -EA 0; Get-ChildItem "$_\Drives" -EA 0 | Get-ItemProperty }`
 - Ergebnis des Plattformskripts: `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\IntuneManagementExtension.log`
 - Interaktiv testen: `powershell.exe -ExecutionPolicy Bypass -File C:\ProgramData\DriveMapping\Invoke-DriveMapping.ps1`
 
@@ -155,7 +198,8 @@ Nützliche Prüfungen:
 **Sicherheit**
 
 - Es werden keine Anmeldedaten gespeichert. Die Verbindung nutzt die Windows-Anmeldung des Benutzers (Kerberos/SSO); Freigaben mit eigenem Benutzer und Passwort werden nicht unterstützt.
-- `HKCU\Software\DriveMapping` liegt nicht unter `Policies` und ist vom Benutzer änderbar. Er kann sich also eigene Laufwerke eintragen oder die Zuordnung mit `Enabled = 0` abschalten. Das bleibt bestehen: Ein Plattformskript läuft je Benutzer nur einmal und setzt danach nur seinen eigenen Buchstaben neu, wenn die Datei in Intune ersetzt wird.
+- `HKCU\Software\Policies\DriveMapping` (ADMX) kann der Benutzer nur lesen. Wer verhindern will, dass Benutzer Laufwerke oder Einstellungen ändern, nimmt die ADMX-Vorlage und setzt dort auch die allgemeinen Einstellungen.
+- `HKCU\Software\DriveMapping` (Plattformskripte) liegt nicht unter `Policies` und ist vom Benutzer änderbar. Er kann sich also eigene Laufwerke eintragen oder die Zuordnung mit `Enabled = 0` abschalten. Das bleibt bestehen: Ein Plattformskript läuft je Benutzer nur einmal und setzt danach nur seinen eigenen Buchstaben neu, wenn die Datei in Intune ersetzt wird.
 - `Invoke-DriveMapping.ps1` schreibt und löscht keine Registry-Werte. Es trennt nur einen konfigurierten Buchstaben, der auf ein anderes Ziel zeigt; fremde Laufwerke bleiben unberührt.
 - `C:\ProgramData\DriveMapping` erbt die Standardrechte; Benutzer können dort lesen, aber nicht schreiben.
 
@@ -164,7 +208,7 @@ Nützliche Prüfungen:
 | Thema | Original-Tool | Skript |
 | --- | --- | --- |
 | Verteilung | MSIX aus dem Store | Win32-App |
-| Konfiguration | ADMX-Profil, `HKCU\Software\Policies\weatherlights.com\…` | Generiertes Plattformskript, `HKCU\Software\DriveMapping` |
+| Konfiguration | ADMX-Profil, `HKCU\Software\Policies\weatherlights.com\…` | Generierte Plattformskripte (`HKCU\Software\DriveMapping`) oder eigene ADMX (`HKCU\Software\Policies\DriveMapping`) |
 | Start | MSIX-Autostart, Dauerprozess | Geplante Aufgabe bei Anmeldung und Netzwechsel |
 | Wiederholung | Schleife mit `RefreshInterval` | Nur bei Auslöser, sonst kein laufender Prozess |
 | Updates | Selbst über den Store | Über neue Version der Win32-App |
@@ -174,4 +218,4 @@ Nützliche Prüfungen:
 
 - Kein regelmäßiges Nachprüfen ohne Auslöser. Bei Bedarf der Aufgabe einen Zeitauslöser hinzufügen, etwa alle 30 Minuten.
 - Der Erreichbarkeitstest prüft nur TCP 445, keine Freigaberechte.
-- Die erste Version mit ADMX-Konfiguration wurde am 25.11.2026 auf einem Testgerät erfolgreich getestet. Der aktuelle Stand mit `HKCU\Software\DriveMapping` und den generierten Plattformskripten ist bisher nur mit nachgebildeter Registry getestet. Vor dem breiten Rollout auf einem Testgerät prüfen und zuerst an eine Pilotgruppe verteilen.
+- Die erste Version mit ADMX-Konfiguration wurde am 25.11.2026 auf einem Testgerät erfolgreich getestet. Der aktuelle Stand mit `HKCU\Software\DriveMapping`, den generierten Plattformskripten und der ADMX-Vorlage ist bisher nur mit nachgebildeter Registry bzw. per XML-Prüfung getestet; die ADMX wurde noch nicht in Intune oder im Gruppenrichtlinien-Editor geladen. Vor dem breiten Rollout auf einem Testgerät prüfen und zuerst an eine Pilotgruppe verteilen.

@@ -3,11 +3,14 @@
     PowerShell-Nachbau des "Intune Network Drive Mapping Tool" (Weatherlights).
 
 .DESCRIPTION
-    Liest die Laufwerkszuordnungen aus HKCU\Software\DriveMapping. Die Werte
-    schreibt ein Intune-Plattformskript im Benutzerkontext, das mit
-    DriveMapping-Generator.html erzeugt wird:
-      HKCU\Software\DriveMapping            Enabled, MapPersistent, RetryCount, RetryDelaySec
-      HKCU\Software\DriveMapping\Drives\<X> Path
+    Liest die Laufwerkszuordnungen aus zwei Quellen (gleicher Aufbau):
+      HKCU\Software\Policies\DriveMapping   ADMX-Vorlage (ADMX\DriveMapping.admx)
+      HKCU\Software\DriveMapping            Plattformskripte aus DriveMapping-Generator.html
+    Je Quelle:
+      ...\                                  Enabled, MapPersistent, RetryCount, RetryDelaySec
+      ...\Drives\<X>                        Path
+    Laufwerke beider Quellen werden zusammengeführt; bei gleichem Buchstaben
+    und bei den Einstellungen gewinnt die ADMX-Richtlinie.
     Der alte Key des Original-Tools (weatherlights.com) wird nicht mehr gelesen.
     Fallback: die Liste $FallbackMappings unten.
 
@@ -32,7 +35,8 @@ param(
 # ---------------------------------------------------------------------------
 # Einstellungen
 # ---------------------------------------------------------------------------
-$PolicyRoot   = 'HKCU:\Software\DriveMapping'
+$PolicyRoot   = 'HKCU:\Software\Policies\DriveMapping'   # ADMX-Vorlage
+$ConfigRoot   = 'HKCU:\Software\DriveMapping'            # Plattformskripte
 $InstallDir   = Join-Path $env:ProgramData 'DriveMapping'
 $TaskName     = 'Network Drive Mapping'
 $LogFile      = Join-Path $env:LOCALAPPDATA 'DriveMapping\DriveMapping.log'
@@ -75,32 +79,35 @@ function Show-Result {
 }
 
 function Get-PolicyValue {
+    # ADMX-Richtlinie vor Plattformskript-Konfiguration vor Standardwert
     param([string]$Name, $Default)
-    $v = (Get-ItemProperty -Path $PolicyRoot -Name $Name -ErrorAction SilentlyContinue).$Name
-    if ($null -eq $v) { $Default } else { $v }
+    foreach ($root in $PolicyRoot, $ConfigRoot) {
+        $v = (Get-ItemProperty -Path $root -Name $Name -ErrorAction SilentlyContinue).$Name
+        if ($null -ne $v) { return $v }
+    }
+    return $Default
 }
 
 function Get-DriveMappings {
-    $list = @()
-
-    # ...\Drives\<Buchstabe> mit Wert Path (vom Plattformskript geschrieben)
-    $drivesKey = Join-Path $PolicyRoot 'Drives'
-    if (Test-Path $drivesKey) {
+    # Buchstabe -> Laufwerk; ConfigRoot zuerst, PolicyRoot überschreibt gleiche Buchstaben
+    $byLetter = [ordered]@{}
+    foreach ($root in $ConfigRoot, $PolicyRoot) {
+        $drivesKey = Join-Path $root 'Drives'
+        if (-not (Test-Path $drivesKey)) { continue }
         foreach ($key in Get-ChildItem $drivesKey) {
             $props = Get-ItemProperty $key.PSPath
             if ($props.Path) {
-                $list += [pscustomobject]@{
-                    Letter = $key.PSChildName.TrimEnd(':').ToUpper()
-                    Path   = $props.Path
-                }
+                $letter = $key.PSChildName.TrimEnd(':').ToUpper()
+                $byLetter[$letter] = [pscustomobject]@{ Letter = $letter; Path = $props.Path; Source = $root }
             }
         }
-        return $list
     }
+    if ($byLetter.Count -gt 0) { return @($byLetter.Values) }
 
     # Fallback
+    $list = @()
     foreach ($m in $FallbackMappings) {
-        $list += [pscustomobject]@{ Letter = $m.Letter.ToUpper(); Path = $m.Path }
+        $list += [pscustomobject]@{ Letter = $m.Letter.ToUpper(); Path = $m.Path; Source = 'Fallback' }
     }
     return $list
 }
