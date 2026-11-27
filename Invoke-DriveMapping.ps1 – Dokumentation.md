@@ -1,10 +1,10 @@
 # Invoke-DriveMapping.ps1 – Dokumentation
 
-Nov 25, 2026 · @Marco Wende
+Nov 27, 2026 · @Marco Wende
 
 ## Überblick
 
-`Invoke-DriveMapping.ps1` verbindet Netzlaufwerke für den angemeldeten Benutzer und ersetzt das [Intune Network Drive Mapping Tool](https://github.com/Weatherlights/Intune-Network-Drive-Mapping-Tool) ohne Store-App. Die Laufwerke kommen aus einem eigenen Registry-Key, den ein Intune-Plattformskript schreibt. Das Plattformskript erzeugt `DriveMapping-Generator.html`. Den alten Key des Original-Tools (`weatherlights.com`) und das ADMX-Profil verwendet das Skript nicht mehr.
+`Invoke-DriveMapping.ps1` verbindet Netzlaufwerke für den angemeldeten Benutzer und ersetzt das [Intune Network Drive Mapping Tool](https://github.com/Weatherlights/Intune-Network-Drive-Mapping-Tool) ohne Store-App. Die Laufwerke kommen aus einem eigenen Registry-Key, den je Laufwerk ein Intune-Plattformskript schreibt. Diese Plattformskripte werden mit `DriveMapping-Generator.html` erzeugt. Den alten Key des Original-Tools (`weatherlights.com`) und das ADMX-Profil verwendet das Skript nicht mehr.
 
 - Liest die Konfiguration aus `HKCU\Software\DriveMapping`, sonst aus einer Liste im Skript.
 - Prüft vor jedem Verbinden, ob der Server auf Port 445 erreichbar ist, und versucht es sonst erneut.
@@ -16,7 +16,7 @@ Nov 25, 2026 · @Marco Wende
 
 - Windows 10 21H2 oder neuer bzw. Windows 11. Ältere Versionen kennen `conhost.exe --headless` nicht; dann blitzt beim Start kurz ein Fenster auf.
 - Windows PowerShell 5.1 (im System enthalten).
-- Gerät in Intune verwaltet; Installation läuft im Systemkontext (Plattformskript oder Win32-App).
+- Gerät in Intune verwaltet; `Invoke-DriveMapping.ps1` wird als Win32-App im Systemkontext installiert, die Laufwerks-Plattformskripte laufen im Benutzerkontext.
 - Ausgehend TCP 445 zum Dateiserver, bei Bedarf über VPN.
 - Das Original-Tool sollte deinstalliert sein, sonst verbinden beide dieselben Laufwerke.
 
@@ -43,7 +43,7 @@ Im Skript selbst lassen sich anpassen: `$TaskName`, `$InstallDir` (`C:\ProgramDa
 
 ### Plattformskript erzeugen
 
-Jedes Plattformskript verbindet genau **ein** Laufwerk. So lassen sich die Zuordnungen getrennt verschiedenen Benutzergruppen zuweisen, z. B. `S:` für den Vertrieb und `T:` für die Technik.
+Jedes Plattformskript konfiguriert genau **ein** Laufwerk. So lassen sich die Zuordnungen getrennt verschiedenen Benutzergruppen zuweisen, z. B. `S:` für den Vertrieb und `T:` für die Technik.
 
 1. `DriveMapping-Generator.html` im Browser öffnen. Die Seite läuft offline und sendet nichts.
 2. Aktion wählen: **Laufwerk hinzufügen / ändern** oder **Laufwerk entfernen**.
@@ -100,13 +100,29 @@ Beim Umstieg vom Original-Tool das ADMX-Profil (`weatherlights.com`) in Intune n
 1. Kopie des Skripts nach `C:\ProgramData\DriveMapping\Invoke-DriveMapping.ps1`.
 2. Geplante Aufgabe „Network Drive Mapping“ für die Gruppe Benutzer (SID `S-1-5-32-545`), ausgeführt im Kontext des angemeldeten Benutzers ohne erhöhte Rechte.
 3. Auslöser: Anmeldung mit 15 Sekunden Verzögerung und Ereignis 10000 im Protokoll `Microsoft-Windows-NetworkProfile/Operational` mit 10 Sekunden Verzögerung.
-4. Laufzeitgrenze 10 Minuten, keine parallelen Instanzen, Start auch im Akkubetrieb. Startmenü-Verknüpfung „Netzlaufwerke verbinden“ für alle Benutzer unter C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs. Sie startet das Skript im Benutzerkontext mit -ShowResult; nach dem Lauf zeigt ein Fenster, welche Laufwerke verbunden sind und welche nicht. Es schließt sich nach 30 Sekunden selbst.
+4. Laufzeitgrenze 10 Minuten, keine parallelen Instanzen, Start auch im Akkubetrieb.
+5. Startmenü-Verknüpfung „Netzlaufwerke verbinden“ für alle Benutzer unter `C:\ProgramData\Microsoft\Windows\Start Menu\Programs`. Sie startet das Skript im Benutzerkontext mit `-ShowResult`; nach dem Lauf zeigt ein Fenster, welche Laufwerke verbunden sind und welche nicht. Es schließt sich nach 30 Sekunden selbst.
 
 `-Uninstall` entfernt Aufgabe, Startmenü-Verknüpfung und Ordner. Bereits verbundene Laufwerke bleiben bestehen, bis der Benutzer sich abmeldet (bei `MapPersistent = 1` dauerhaft).
 
 ## Ablauf zur Laufzeit
 
-&#91;embedded content: Ablauf je Laufwerk · 2 Prüfungen, 1 Wiederholschleife\]
+```mermaid
+flowchart TD
+    A([Auslöser: Anmeldung, Netzwerkänderung oder Verknüpfung]) --> B{Enabled = 0?}
+    B -- ja --> Z([Ende, Exit 0])
+    B -- nein --> C[Laufwerke aus HKCU\Software\DriveMapping\Drives lesen]
+    C --> D{Buchstabe schon mit diesem Pfad verbunden?}
+    D -- ja --> OK([fertig])
+    D -- nein --> E{Server auf TCP 445 erreichbar?}
+    E -- nein --> W[warten RetryDelaySec, bis RetryCount Versuche] --> D
+    E -- ja --> F{Buchstabe mit anderem Pfad verbunden?}
+    F -- ja --> G[alte Verbindung trennen] --> H[verbinden]
+    F -- nein --> L{durch lokales Laufwerk belegt?}
+    L -- ja --> S([überspringen, Fehler im Log])
+    L -- nein --> H
+    H --> OK
+```
 
 Das Skript arbeitet alle Laufwerke pro Durchlauf ab und wiederholt nur die noch offenen. Ist `Enabled = 0` gesetzt oder keine Zuordnung vorhanden, endet es sofort mit Exit 0. Ist der Buchstabe durch ein lokales Laufwerk belegt, wird er mit einem Fehler im Log übersprungen.
 
@@ -139,7 +155,7 @@ Nützliche Prüfungen:
 **Sicherheit**
 
 - Es werden keine Anmeldedaten gespeichert. Die Verbindung nutzt die Windows-Anmeldung des Benutzers (Kerberos/SSO); Freigaben mit eigenem Benutzer und Passwort werden nicht unterstützt.
-- `HKCU\Software\DriveMapping` liegt nicht unter `Policies` und ist vom Benutzer änderbar. Er kann sich also eigene Laufwerke eintragen oder die Zuordnung mit `Enabled = 0` abschalten. Beim nächsten Lauf des Plattformskripts wird das überschrieben.
+- `HKCU\Software\DriveMapping` liegt nicht unter `Policies` und ist vom Benutzer änderbar. Er kann sich also eigene Laufwerke eintragen oder die Zuordnung mit `Enabled = 0` abschalten. Das bleibt bestehen: Ein Plattformskript läuft je Benutzer nur einmal und setzt danach nur seinen eigenen Buchstaben neu, wenn die Datei in Intune ersetzt wird.
 - `Invoke-DriveMapping.ps1` schreibt und löscht keine Registry-Werte. Es trennt nur einen konfigurierten Buchstaben, der auf ein anderes Ziel zeigt; fremde Laufwerke bleiben unberührt.
 - `C:\ProgramData\DriveMapping` erbt die Standardrechte; Benutzer können dort lesen, aber nicht schreiben.
 
@@ -158,4 +174,4 @@ Nützliche Prüfungen:
 
 - Kein regelmäßiges Nachprüfen ohne Auslöser. Bei Bedarf der Aufgabe einen Zeitauslöser hinzufügen, etwa alle 30 Minuten.
 - Der Erreichbarkeitstest prüft nur TCP 445, keine Freigaberechte.
-- Am 25.11.2026 auf einem Testgerät erfolgreich getestet; vor dem breiten Rollout zuerst an eine Pilotgruppe verteilen.
+- Die erste Version mit ADMX-Konfiguration wurde am 25.11.2026 auf einem Testgerät erfolgreich getestet. Der aktuelle Stand mit `HKCU\Software\DriveMapping` und den generierten Plattformskripten ist bisher nur mit nachgebildeter Registry getestet. Vor dem breiten Rollout auf einem Testgerät prüfen und zuerst an eine Pilotgruppe verteilen.
