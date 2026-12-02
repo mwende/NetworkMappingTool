@@ -7,6 +7,7 @@ Netzlaufwerke für Intune-verwaltete Windows-Geräte verbinden, ohne Store-App. 
 | `Invoke-DriveMapping.ps1` | Verbindet die Laufwerke aus `HKCU\Software\Policies\DriveMapping` (ADMX) und `HKCU\Software\DriveMapping` (Plattformskripte). Wird mit `-Install` als Win32-App installiert und läuft dann als geplante Aufgabe bei Anmeldung und Netzwerkänderung. |
 | `DriveMapping-Generator.html` | Erzeugt im Browser ein Intune-Plattformskript, das ein einzelnes Laufwerk in die Registry schreibt oder entfernt. |
 | `ADMX/` | Alternative zum Generator: ADMX-Vorlage mit einer Richtlinie je Laufwerksbuchstabe, ADML in Englisch und Deutsch, für Intune-Import oder Gruppenrichtlinie. |
+| `docs/DriveMapping-Dokumentation.html`, `.pdf` | Die Dokumentation als HTML und PDF. Neu erzeugen nach Änderungen an der Markdown-Datei: `python3 docs/build-docs.py` (braucht Google Chrome). |
 | `Invoke-DriveMapping.ps1 – Dokumentation.md` | Ausführliche Dokumentation: Konfiguration, Bereitstellung über Intune, Fehlersuche. |
 
 ## Kurzablauf

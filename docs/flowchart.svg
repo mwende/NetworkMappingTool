@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 650" role="img" aria-label="Ablauf je Laufwerk in Invoke-DriveMapping.ps1" font-family="-apple-system, 'Segoe UI', system-ui, sans-serif" font-size="13">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5d6370"/>
+    </marker>
+  </defs>
+  <style>
+    .ln { stroke: #5d6370; stroke-width: 1.4; fill: none; marker-end: url(#arr); }
+    .dec { fill: #eef2fa; stroke: #4160AA; stroke-width: 1.4; }
+    .proc { fill: #ffffff; stroke: #9aa3b5; stroke-width: 1.2; }
+    .start { fill: #4160AA; }
+    .ok { fill: #e7f4ec; stroke: #2e7d4f; stroke-width: 1.2; }
+    .stop { fill: #f1f2f4; stroke: #9aa3b5; stroke-width: 1.2; }
+    .err { fill: #fdecea; stroke: #b42318; stroke-width: 1.2; }
+    text { fill: #1b1d22; text-anchor: middle; dominant-baseline: middle; }
+    .w { fill: #ffffff; font-weight: 600; }
+    .lbl { fill: #5d6370; font-size: 11.5px; text-anchor: start; }
+  </style>
+
+  <!-- Hauptspalte -->
+  <rect class="start" x="255" y="12" width="250" height="46" rx="23"/>
+  <text class="w" x="380" y="35"><tspan x="380" dy="-8">Auslöser: Anmeldung, Netzwerk-</tspan><tspan x="380" dy="16">änderung oder Verknüpfung</tspan></text>
+
+  <rect class="dec" x="255" y="84" width="250" height="46" rx="6"/>
+  <text x="380" y="107">Enabled = 0?</text>
+
+  <rect class="proc" x="255" y="156" width="250" height="46" rx="6"/>
+  <text x="380" y="179"><tspan x="380" dy="-8">Laufwerke aus beiden Quellen lesen,</tspan><tspan x="380" dy="16">ADMX-Richtlinie gewinnt</tspan></text>
+
+  <rect class="dec" x="255" y="228" width="250" height="46" rx="6"/>
+  <text x="380" y="251"><tspan x="380" dy="-8">Buchstabe schon mit diesem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
+
+  <rect class="dec" x="255" y="300" width="250" height="46" rx="6"/>
+  <text x="380" y="323">Server auf TCP 445 erreichbar?</text>
+
+  <rect class="dec" x="255" y="372" width="250" height="46" rx="6"/>
+  <text x="380" y="395"><tspan x="380" dy="-8">Buchstabe mit anderem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
+
+  <rect class="dec" x="255" y="444" width="250" height="46" rx="6"/>
+  <text x="380" y="467">Durch lokales Laufwerk belegt?</text>
+
+  <rect class="proc" x="255" y="516" width="250" height="46" rx="6"/>
+  <text x="380" y="539">Laufwerk verbinden</text>
+
+  <rect class="ok" x="255" y="590" width="250" height="46" rx="23"/>
+  <text x="380" y="613">Fertig, Laufwerk verbunden</text>
+
+  <!-- Pfeile Hauptspalte -->
+  <path class="ln" d="M380,58 V84"/>
+  <path class="ln" d="M380,130 V156"/><text class="lbl" x="388" y="143">nein</text>
+  <path class="ln" d="M380,202 V228"/>
+  <path class="ln" d="M380,274 V300"/><text class="lbl" x="388" y="287">nein</text>
+  <path class="ln" d="M380,346 V372"/><text class="lbl" x="388" y="359">ja</text>
+  <path class="ln" d="M380,418 V444"/><text class="lbl" x="388" y="431">nein</text>
+  <path class="ln" d="M380,490 V516"/><text class="lbl" x="388" y="503">nein</text>
+  <path class="ln" d="M380,562 V590"/>
+
+  <!-- Seitenzweige rechts -->
+  <rect class="stop" x="540" y="84" width="200" height="46" rx="23"/>
+  <text x="640" y="107">Ende, Exit 0</text>
+  <path class="ln" d="M505,107 H540"/><text class="lbl" x="512" y="98">ja</text>
+
+  <rect class="proc" x="540" y="300" width="200" height="46" rx="6"/>
+  <text x="640" y="323"><tspan x="640" dy="-8">RetryDelaySec warten,</tspan><tspan x="640" dy="16">bis RetryCount Versuche</tspan></text>
+  <path class="ln" d="M505,323 H540"/><text class="lbl" x="510" y="314">nein</text>
+  <path class="ln" d="M640,300 V251 H505"/><text class="lbl" x="648" y="276">erneut</text>
+
+  <rect class="proc" x="540" y="372" width="200" height="46" rx="6"/>
+  <text x="640" y="395">Alte Verbindung trennen</text>
+  <path class="ln" d="M505,395 H540"/><text class="lbl" x="512" y="386">ja</text>
+  <path class="ln" d="M640,418 V539 H505"/>
+
+  <!-- Seitenzweige links -->
+  <rect class="ok" x="20" y="228" width="200" height="46" rx="23"/>
+  <text x="120" y="251">Bereits verbunden</text>
+  <path class="ln" d="M255,251 H220"/><text class="lbl" x="230" y="242">ja</text>
+
+  <rect class="err" x="20" y="444" width="200" height="46" rx="23"/>
+  <text x="120" y="467"><tspan x="120" dy="-8">Überspringen,</tspan><tspan x="120" dy="16">Fehler im Log</tspan></text>
+  <path class="ln" d="M255,467 H220"/><text class="lbl" x="230" y="458">ja</text>
+</svg>
