@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 650" role="img" aria-label="Ablauf je Laufwerk in Invoke-DriveMapping.ps1" font-family="-apple-system, 'Segoe UI', system-ui, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 722" role="img" aria-label="Ablauf je Laufwerk in Invoke-DriveMapping.ps1" font-family="-apple-system, 'Segoe UI', system-ui, sans-serif" font-size="13">
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#5d6370"/>
@@ -27,55 +27,58 @@
   <rect class="proc" x="255" y="156" width="250" height="46" rx="6"/>
   <text x="380" y="179"><tspan x="380" dy="-8">Laufwerke aus beiden Quellen lesen,</tspan><tspan x="380" dy="16">ADMX-Richtlinie gewinnt</tspan></text>
 
-  <rect class="dec" x="255" y="228" width="250" height="46" rx="6"/>
-  <text x="380" y="251"><tspan x="380" dy="-8">Buchstabe schon mit diesem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
-
   <rect class="dec" x="255" y="300" width="250" height="46" rx="6"/>
-  <text x="380" y="323">Server auf TCP 445 erreichbar?</text>
+  <text x="380" y="323"><tspan x="380" dy="-8">Buchstabe schon mit diesem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
 
   <rect class="dec" x="255" y="372" width="250" height="46" rx="6"/>
-  <text x="380" y="395"><tspan x="380" dy="-8">Buchstabe mit anderem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
+  <text x="380" y="395">Server auf TCP 445 erreichbar?</text>
 
   <rect class="dec" x="255" y="444" width="250" height="46" rx="6"/>
-  <text x="380" y="467">Durch lokales Laufwerk belegt?</text>
+  <text x="380" y="467"><tspan x="380" dy="-8">Buchstabe mit anderem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
 
-  <rect class="proc" x="255" y="516" width="250" height="46" rx="6"/>
-  <text x="380" y="539">Laufwerk verbinden</text>
+  <rect class="dec" x="255" y="516" width="250" height="46" rx="6"/>
+  <text x="380" y="539">Durch lokales Laufwerk belegt?</text>
 
-  <rect class="ok" x="255" y="590" width="250" height="46" rx="23"/>
-  <text x="380" y="613">Fertig, Laufwerk verbunden</text>
+  <rect class="proc" x="255" y="588" width="250" height="46" rx="6"/>
+  <text x="380" y="611">Laufwerk verbinden</text>
+
+  <rect class="ok" x="255" y="662" width="250" height="46" rx="23"/>
+  <text x="380" y="685">Fertig, Laufwerk verbunden</text>
 
   <!-- Pfeile Hauptspalte -->
   <path class="ln" d="M380,58 V84"/>
   <path class="ln" d="M380,130 V156"/><text class="lbl" x="388" y="143">nein</text>
   <path class="ln" d="M380,202 V228"/>
-  <path class="ln" d="M380,274 V300"/><text class="lbl" x="388" y="287">nein</text>
-  <path class="ln" d="M380,346 V372"/><text class="lbl" x="388" y="359">ja</text>
-  <path class="ln" d="M380,418 V444"/><text class="lbl" x="388" y="431">nein</text>
+  <rect class="proc" x="255" y="228" width="250" height="46" rx="6"/>
+  <text x="380" y="251"><tspan x="380" dy="-8">Nicht mehr konfigurierte, selbst</tspan><tspan x="380" dy="16">verbundene Laufwerke trennen</tspan></text>
+  <path class="ln" d="M380,274 V300"/>
+  <path class="ln" d="M380,346 V372"/><text class="lbl" x="388" y="359">nein</text>
+  <path class="ln" d="M380,418 V444"/><text class="lbl" x="388" y="431">ja</text>
   <path class="ln" d="M380,490 V516"/><text class="lbl" x="388" y="503">nein</text>
-  <path class="ln" d="M380,562 V590"/>
+  <path class="ln" d="M380,562 V588"/><text class="lbl" x="388" y="575">nein</text>
+  <path class="ln" d="M380,634 V662"/>
 
   <!-- Seitenzweige rechts -->
   <rect class="stop" x="540" y="84" width="200" height="46" rx="23"/>
   <text x="640" y="107">Ende, Exit 0</text>
   <path class="ln" d="M505,107 H540"/><text class="lbl" x="512" y="98">ja</text>
 
-  <rect class="proc" x="540" y="300" width="200" height="46" rx="6"/>
-  <text x="640" y="323"><tspan x="640" dy="-8">RetryDelaySec warten,</tspan><tspan x="640" dy="16">bis RetryCount Versuche</tspan></text>
-  <path class="ln" d="M505,323 H540"/><text class="lbl" x="510" y="314">nein</text>
-  <path class="ln" d="M640,300 V251 H505"/><text class="lbl" x="648" y="276">erneut</text>
-
   <rect class="proc" x="540" y="372" width="200" height="46" rx="6"/>
-  <text x="640" y="395">Alte Verbindung trennen</text>
-  <path class="ln" d="M505,395 H540"/><text class="lbl" x="512" y="386">ja</text>
-  <path class="ln" d="M640,418 V539 H505"/>
+  <text x="640" y="395"><tspan x="640" dy="-8">RetryDelaySec warten,</tspan><tspan x="640" dy="16">bis RetryCount Versuche</tspan></text>
+  <path class="ln" d="M505,395 H540"/><text class="lbl" x="510" y="386">nein</text>
+  <path class="ln" d="M640,372 V323 H505"/><text class="lbl" x="648" y="348">erneut</text>
+
+  <rect class="proc" x="540" y="444" width="200" height="46" rx="6"/>
+  <text x="640" y="467">Alte Verbindung trennen</text>
+  <path class="ln" d="M505,467 H540"/><text class="lbl" x="512" y="458">ja</text>
+  <path class="ln" d="M640,490 V611 H505"/>
 
   <!-- Seitenzweige links -->
-  <rect class="ok" x="20" y="228" width="200" height="46" rx="23"/>
-  <text x="120" y="251">Bereits verbunden</text>
-  <path class="ln" d="M255,251 H220"/><text class="lbl" x="230" y="242">ja</text>
+  <rect class="ok" x="20" y="300" width="200" height="46" rx="23"/>
+  <text x="120" y="323">Bereits verbunden</text>
+  <path class="ln" d="M255,323 H220"/><text class="lbl" x="230" y="314">ja</text>
 
-  <rect class="err" x="20" y="444" width="200" height="46" rx="23"/>
-  <text x="120" y="467"><tspan x="120" dy="-8">Überspringen,</tspan><tspan x="120" dy="16">Fehler im Log</tspan></text>
-  <path class="ln" d="M255,467 H220"/><text class="lbl" x="230" y="458">ja</text>
+  <rect class="err" x="20" y="516" width="200" height="46" rx="23"/>
+  <text x="120" y="539"><tspan x="120" dy="-8">Überspringen,</tspan><tspan x="120" dy="16">Fehler im Log</tspan></text>
+  <path class="ln" d="M255,539 H220"/><text class="lbl" x="230" y="530">ja</text>
 </svg>

@@ -59,15 +59,16 @@ footer.doc { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 1
 <header class="doc">
   <p class="kicker">NetworkMappingTool</p>
   <h1>Invoke-DriveMapping.ps1 – Dokumentation</h1>
-  <p class="meta">Nov 27, 2026 · Marco Wende</p>
+  <p class="meta"></p>
 </header>
-<nav class="toc"><h2>Inhalt</h2><ol><li><a href="#überblick">Überblick</a></li><li><a href="#voraussetzungen">Voraussetzungen</a></li><li><a href="#konfiguration">Konfiguration</a><ul><li><a href="#plattformskript-erzeugen">Plattformskript erzeugen</a></li><li><a href="#alternative-admx-vorlage">Alternative: ADMX-Vorlage</a></li></ul></li><li><a href="#bereitstellung-über-intune">Bereitstellung über Intune</a></li><li><a href="#ablauf-zur-laufzeit">Ablauf zur Laufzeit</a></li><li><a href="#logging-und-fehlersuche">Logging und Fehlersuche</a></li><li><a href="#sicherheit-unterschiede-und-grenzen">Sicherheit, Unterschiede und Grenzen</a></li></ol></nav>
+<nav class="toc"><h2>Inhalt</h2><ol><li><a href="#überblick">Überblick</a></li><li><a href="#voraussetzungen">Voraussetzungen</a></li><li><a href="#konfiguration">Konfiguration</a><ul><li><a href="#plattformskript-erzeugen">Plattformskript erzeugen</a></li><li><a href="#alternative-admx-vorlage">Alternative: ADMX-Vorlage</a></li></ul></li><li><a href="#bereitstellung-über-intune">Bereitstellung über Intune</a></li><li><a href="#ablauf-zur-laufzeit">Ablauf zur Laufzeit</a><ul><li><a href="#entfernte-laufwerke-trennen">Entfernte Laufwerke trennen</a></li></ul></li><li><a href="#logging-und-fehlersuche">Logging und Fehlersuche</a></li><li><a href="#sicherheit-unterschiede-und-grenzen">Sicherheit, Unterschiede und Grenzen</a></li></ol></nav>
 <main>
+<ol><li>Dezember 2026 · @Marco Wende</li></ol>
 <h2 id="überblick">Überblick</h2>
 <p><code>Invoke-DriveMapping.ps1</code> verbindet Netzlaufwerke für den angemeldeten Benutzer und ersetzt das <a href="https://github.com/Weatherlights/Intune-Network-Drive-Mapping-Tool">Intune Network Drive Mapping Tool</a> ohne Store-App. Die Laufwerke werden auf einem von zwei Wegen konfiguriert, die sich auch kombinieren lassen:</p>
 <ul><li><strong>Plattformskripte</strong>, je Laufwerk eines, erzeugt mit <code>DriveMapping-Generator.html</code>. Sie schreiben nach <code>HKCU\Software\DriveMapping</code>.</li><li><strong>ADMX-Vorlage</strong> <code>ADMX\DriveMapping.admx</code> mit einer Richtlinie je Laufwerksbuchstabe. Sie schreibt nach <code>HKCU\Software\Policies\DriveMapping</code>.</li></ul>
 <p>Den alten Key des Original-Tools (<code>weatherlights.com</code>) und dessen ADMX verwendet das Skript nicht mehr.</p>
-<ul><li>Liest die Konfiguration aus <code>HKCU\Software\Policies\DriveMapping</code> und <code>HKCU\Software\DriveMapping</code>, sonst aus einer Liste im Skript.</li><li>Prüft vor jedem Verbinden, ob der Server auf Port 445 erreichbar ist, und versucht es sonst erneut.</li><li>Verbindet über <code>WScript.Network.MapNetworkDrive</code>, dieselbe Windows-API (<code>WNetAddConnection2</code>) wie das Original.</li><li>Läuft als geplante Aufgabe bei Anmeldung und bei jeder neuen Netzwerkverbindung, zum Beispiel VPN oder WLAN-Wechsel.</li><li>Ändert nur die konfigurierten Laufwerksbuchstaben. <code>Invoke-DriveMapping.ps1</code> selbst schreibt und löscht keine Registry-Werte; das machen Plattformskript bzw. Richtlinie.</li></ul>
+<ul><li>Liest die Konfiguration aus <code>HKCU\Software\Policies\DriveMapping</code> und <code>HKCU\Software\DriveMapping</code>, sonst aus einer Liste im Skript.</li><li>Prüft vor jedem Verbinden, ob der Server auf Port 445 erreichbar ist, und versucht es sonst erneut.</li><li>Verbindet über <code>WScript.Network.MapNetworkDrive</code>, dieselbe Windows-API (<code>WNetAddConnection2</code>) wie das Original.</li><li>Läuft als geplante Aufgabe bei Anmeldung und bei jeder neuen Netzwerkverbindung, zum Beispiel VPN oder WLAN-Wechsel.</li><li>Ändert nur die konfigurierten Laufwerksbuchstaben. <code>Invoke-DriveMapping.ps1</code> selbst schreibt und löscht keine Registry-Werte; das machen Plattformskript bzw. Richtlinie.</li><li>Trennt Laufwerke, die es selbst verbunden hat und die nicht mehr konfiguriert sind (siehe „Entfernte Laufwerke trennen“).</li></ul>
 <h2 id="voraussetzungen">Voraussetzungen</h2>
 <ul><li>Windows 10 21H2 oder neuer bzw. Windows 11. Ältere Versionen kennen <code>conhost.exe --headless</code> nicht; dann blitzt beim Start kurz ein Fenster auf.</li><li>Windows PowerShell 5.1 (im System enthalten).</li><li>Gerät in Intune verwaltet; <code>Invoke-DriveMapping.ps1</code> wird als Win32-App im Systemkontext installiert, die Laufwerks-Plattformskripte laufen im Benutzerkontext.</li><li>Ausgehend TCP 445 zum Dateiserver, bei Bedarf über VPN.</li><li>Das Original-Tool sollte deinstalliert sein, sonst verbinden beide dieselben Laufwerke.</li></ul>
 <h2 id="konfiguration">Konfiguration</h2>
@@ -91,7 +92,7 @@ footer.doc { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 1
 <tr><td><code>Drives\&lt;X&gt;\ConfigGenerated</code></td><td>REG_SZ</td><td>–</td><td>Zeitstempel des Plattformskripts, das dieses Laufwerk geschrieben hat, nur zur Kontrolle</td></tr>
 </tbody>
 </table>
-<p>Im Skript selbst lassen sich anpassen: <code>$TaskName</code>, <code>$InstallDir</code> (<code>C:\ProgramData\DriveMapping</code>) und <code>$LogFile</code>.</p>
+<p>Im Skript selbst lassen sich anpassen: <code>$TaskName</code>, <code>$InstallDir</code> (<code>C:\ProgramData\DriveMapping</code>), <code>$LogFile</code> und <code>$LogMaxKB</code> (Höchstgröße des Logs, Standard 256 KB).</p>
 <h3 id="plattformskript-erzeugen">Plattformskript erzeugen</h3>
 <p>Jedes Plattformskript konfiguriert genau <strong>ein</strong> Laufwerk. So lassen sich die Zuordnungen getrennt verschiedenen Benutzergruppen zuweisen, z. B. <code>S:</code> für den Vertrieb und <code>T:</code> für die Technik.</p>
 <ol><li><code>DriveMapping-Generator.html</code> im Browser öffnen. Die Seite läuft offline und sendet nichts.</li><li>Aktion wählen: <strong>Laufwerk hinzufügen / ändern</strong> oder <strong>Laufwerk entfernen</strong>.</li><li>Buchstabe und UNC-Pfad eintragen. Die Anmeldung an der Freigabe läuft immer mit den Windows-Anmeldedaten des Benutzers (Kerberos/SSO).</li><li><strong>Herunterladen</strong> speichert <code>DriveMapping-&lt;Buchstabe&gt;.ps1</code> bzw. <code>DriveMapping-&lt;Buchstabe&gt;-entfernen.ps1</code> als UTF-8 mit BOM, damit Windows PowerShell 5.1 Umlaute richtig liest.</li><li>Für spätere Änderungen das Skript mit <strong>Vorhandenes Skript laden …</strong> wieder öffnen. Die Konfiguration steht als Zeile <code># Generator-Config:</code> im Skript.</li></ol>
@@ -113,7 +114,7 @@ footer.doc { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 1
 </tbody>
 </table>
 <p>Der Vergleich ignoriert Groß-/Kleinschreibung und einen abschließenden <code>\</code>. Ein neues Laufwerk erscheint also nicht sofort nach dem Plattformskript, sondern beim nächsten Auslöser. Sofort verbinden lässt es sich über die Startmenü-Verknüpfung „Netzlaufwerke verbinden“ oder mit <code>Start-ScheduledTask -TaskName &#x27;Network Drive Mapping&#x27;</code>.</p>
-<p>Wird ein Laufwerk nicht mehr gebraucht, reicht es nicht, das Plattformskript in Intune zu löschen; der Registry-Eintrag bleibt dann bestehen. Stattdessen ein Entfernen-Skript für diesen Buchstaben an dieselbe Gruppe verteilen.</p>
+<p>Wird ein Laufwerk nicht mehr gebraucht, reicht es nicht, das Plattformskript in Intune zu löschen; der Registry-Eintrag bleibt dann bestehen und das Laufwerk wird weiter verbunden. Stattdessen ein Entfernen-Skript für diesen Buchstaben an dieselbe Gruppe verteilen.</p>
 <h3 id="alternative-admx-vorlage">Alternative: ADMX-Vorlage</h3>
 <p>Statt mit Plattformskripten lassen sich die Laufwerke als Richtlinie konfigurieren, in Intune als importierte administrative Vorlage oder lokal bzw. in der Domäne per Gruppenrichtlinie.</p>
 <table>
@@ -141,12 +142,12 @@ footer.doc { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 1
 <tbody>
 <tr><td>Registry-Key</td><td><code>HKCU\Software\DriveMapping</code></td><td><code>HKCU\Software\Policies\DriveMapping</code></td></tr>
 <tr><td>Vom Benutzer änderbar</td><td>ja</td><td>nein, nur lesbar</td></tr>
-<tr><td>Laufwerk entfernen</td><td>eigenes Entfernen-Skript nötig</td><td>Richtlinie zurücknehmen; der Eintrag wird entfernt</td></tr>
+<tr><td>Laufwerk entfernen</td><td>eigenes Entfernen-Skript nötig</td><td>Richtlinie zurücknehmen; der Eintrag wird entfernt, das Laufwerk beim nächsten Lauf getrennt</td></tr>
 <tr><td>Änderung ausrollen</td><td>Skriptdatei in Intune ersetzen</td><td>Wert im Profil ändern</td></tr>
 <tr><td>Allgemeine Einstellungen</td><td>nicht vorgesehen</td><td>Richtlinie „Allgemeine Einstellungen“</td></tr>
 </tbody>
 </table>
-<p>Wird eine Laufwerksrichtlinie zurückgenommen, verbindet <code>Invoke-DriveMapping.ps1</code> den Buchstaben nicht mehr. Eine bestehende Verbindung bleibt aber bis zur Abmeldung bestehen, bei <code>MapPersistent = 1</code> dauerhaft; das Skript trennt nie selbst.</p>
+<p>Wird eine Laufwerksrichtlinie zurückgenommen, trennt <code>Invoke-DriveMapping.ps1</code> das Laufwerk beim nächsten Lauf, also bei der nächsten Anmeldung oder Netzwerkänderung.</p>
 <h2 id="bereitstellung-über-intune">Bereitstellung über Intune</h2>
 <p>Empfohlen ist eine Win32-App, weil Intune dort Parameter, Erkennung und Deinstallation sauber abbildet.</p>
 <table>
@@ -177,7 +178,7 @@ footer.doc { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 1
 <ol><li>Kopie des Skripts nach <code>C:\ProgramData\DriveMapping\Invoke-DriveMapping.ps1</code>.</li><li>Geplante Aufgabe „Network Drive Mapping“ für die Gruppe Benutzer (SID <code>S-1-5-32-545</code>), ausgeführt im Kontext des angemeldeten Benutzers ohne erhöhte Rechte.</li><li>Auslöser: Anmeldung mit 15 Sekunden Verzögerung und Ereignis 10000 im Protokoll <code>Microsoft-Windows-NetworkProfile/Operational</code> mit 10 Sekunden Verzögerung.</li><li>Laufzeitgrenze 10 Minuten, keine parallelen Instanzen, Start auch im Akkubetrieb.</li><li>Startmenü-Verknüpfung „Netzlaufwerke verbinden“ für alle Benutzer unter <code>C:\ProgramData\Microsoft\Windows\Start Menu\Programs</code>. Sie startet das Skript im Benutzerkontext mit <code>-ShowResult</code>; nach dem Lauf zeigt ein Fenster, welche Laufwerke verbunden sind und welche nicht. Es schließt sich nach 30 Sekunden selbst.</li></ol>
 <p><code>-Uninstall</code> entfernt Aufgabe, Startmenü-Verknüpfung und Ordner. Bereits verbundene Laufwerke bleiben bestehen, bis der Benutzer sich abmeldet (bei <code>MapPersistent = 1</code> dauerhaft).</p>
 <h2 id="ablauf-zur-laufzeit">Ablauf zur Laufzeit</h2>
-<figure class="flow"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 650" role="img" aria-label="Ablauf je Laufwerk in Invoke-DriveMapping.ps1" font-family="-apple-system, 'Segoe UI', system-ui, sans-serif" font-size="13">
+<figure class="flow"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 722" role="img" aria-label="Ablauf je Laufwerk in Invoke-DriveMapping.ps1" font-family="-apple-system, 'Segoe UI', system-ui, sans-serif" font-size="13">
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#5d6370"/>
@@ -206,62 +207,78 @@ footer.doc { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 1
   <rect class="proc" x="255" y="156" width="250" height="46" rx="6"/>
   <text x="380" y="179"><tspan x="380" dy="-8">Laufwerke aus beiden Quellen lesen,</tspan><tspan x="380" dy="16">ADMX-Richtlinie gewinnt</tspan></text>
 
-  <rect class="dec" x="255" y="228" width="250" height="46" rx="6"/>
-  <text x="380" y="251"><tspan x="380" dy="-8">Buchstabe schon mit diesem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
-
   <rect class="dec" x="255" y="300" width="250" height="46" rx="6"/>
-  <text x="380" y="323">Server auf TCP 445 erreichbar?</text>
+  <text x="380" y="323"><tspan x="380" dy="-8">Buchstabe schon mit diesem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
 
   <rect class="dec" x="255" y="372" width="250" height="46" rx="6"/>
-  <text x="380" y="395"><tspan x="380" dy="-8">Buchstabe mit anderem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
+  <text x="380" y="395">Server auf TCP 445 erreichbar?</text>
 
   <rect class="dec" x="255" y="444" width="250" height="46" rx="6"/>
-  <text x="380" y="467">Durch lokales Laufwerk belegt?</text>
+  <text x="380" y="467"><tspan x="380" dy="-8">Buchstabe mit anderem</tspan><tspan x="380" dy="16">Pfad verbunden?</tspan></text>
 
-  <rect class="proc" x="255" y="516" width="250" height="46" rx="6"/>
-  <text x="380" y="539">Laufwerk verbinden</text>
+  <rect class="dec" x="255" y="516" width="250" height="46" rx="6"/>
+  <text x="380" y="539">Durch lokales Laufwerk belegt?</text>
 
-  <rect class="ok" x="255" y="590" width="250" height="46" rx="23"/>
-  <text x="380" y="613">Fertig, Laufwerk verbunden</text>
+  <rect class="proc" x="255" y="588" width="250" height="46" rx="6"/>
+  <text x="380" y="611">Laufwerk verbinden</text>
+
+  <rect class="ok" x="255" y="662" width="250" height="46" rx="23"/>
+  <text x="380" y="685">Fertig, Laufwerk verbunden</text>
 
   <!-- Pfeile Hauptspalte -->
   <path class="ln" d="M380,58 V84"/>
   <path class="ln" d="M380,130 V156"/><text class="lbl" x="388" y="143">nein</text>
   <path class="ln" d="M380,202 V228"/>
-  <path class="ln" d="M380,274 V300"/><text class="lbl" x="388" y="287">nein</text>
-  <path class="ln" d="M380,346 V372"/><text class="lbl" x="388" y="359">ja</text>
-  <path class="ln" d="M380,418 V444"/><text class="lbl" x="388" y="431">nein</text>
+  <rect class="proc" x="255" y="228" width="250" height="46" rx="6"/>
+  <text x="380" y="251"><tspan x="380" dy="-8">Nicht mehr konfigurierte, selbst</tspan><tspan x="380" dy="16">verbundene Laufwerke trennen</tspan></text>
+  <path class="ln" d="M380,274 V300"/>
+  <path class="ln" d="M380,346 V372"/><text class="lbl" x="388" y="359">nein</text>
+  <path class="ln" d="M380,418 V444"/><text class="lbl" x="388" y="431">ja</text>
   <path class="ln" d="M380,490 V516"/><text class="lbl" x="388" y="503">nein</text>
-  <path class="ln" d="M380,562 V590"/>
+  <path class="ln" d="M380,562 V588"/><text class="lbl" x="388" y="575">nein</text>
+  <path class="ln" d="M380,634 V662"/>
 
   <!-- Seitenzweige rechts -->
   <rect class="stop" x="540" y="84" width="200" height="46" rx="23"/>
   <text x="640" y="107">Ende, Exit 0</text>
   <path class="ln" d="M505,107 H540"/><text class="lbl" x="512" y="98">ja</text>
 
-  <rect class="proc" x="540" y="300" width="200" height="46" rx="6"/>
-  <text x="640" y="323"><tspan x="640" dy="-8">RetryDelaySec warten,</tspan><tspan x="640" dy="16">bis RetryCount Versuche</tspan></text>
-  <path class="ln" d="M505,323 H540"/><text class="lbl" x="510" y="314">nein</text>
-  <path class="ln" d="M640,300 V251 H505"/><text class="lbl" x="648" y="276">erneut</text>
-
   <rect class="proc" x="540" y="372" width="200" height="46" rx="6"/>
-  <text x="640" y="395">Alte Verbindung trennen</text>
-  <path class="ln" d="M505,395 H540"/><text class="lbl" x="512" y="386">ja</text>
-  <path class="ln" d="M640,418 V539 H505"/>
+  <text x="640" y="395"><tspan x="640" dy="-8">RetryDelaySec warten,</tspan><tspan x="640" dy="16">bis RetryCount Versuche</tspan></text>
+  <path class="ln" d="M505,395 H540"/><text class="lbl" x="510" y="386">nein</text>
+  <path class="ln" d="M640,372 V323 H505"/><text class="lbl" x="648" y="348">erneut</text>
+
+  <rect class="proc" x="540" y="444" width="200" height="46" rx="6"/>
+  <text x="640" y="467">Alte Verbindung trennen</text>
+  <path class="ln" d="M505,467 H540"/><text class="lbl" x="512" y="458">ja</text>
+  <path class="ln" d="M640,490 V611 H505"/>
 
   <!-- Seitenzweige links -->
-  <rect class="ok" x="20" y="228" width="200" height="46" rx="23"/>
-  <text x="120" y="251">Bereits verbunden</text>
-  <path class="ln" d="M255,251 H220"/><text class="lbl" x="230" y="242">ja</text>
+  <rect class="ok" x="20" y="300" width="200" height="46" rx="23"/>
+  <text x="120" y="323">Bereits verbunden</text>
+  <path class="ln" d="M255,323 H220"/><text class="lbl" x="230" y="314">ja</text>
 
-  <rect class="err" x="20" y="444" width="200" height="46" rx="23"/>
-  <text x="120" y="467"><tspan x="120" dy="-8">Überspringen,</tspan><tspan x="120" dy="16">Fehler im Log</tspan></text>
-  <path class="ln" d="M255,467 H220"/><text class="lbl" x="230" y="458">ja</text>
+  <rect class="err" x="20" y="516" width="200" height="46" rx="23"/>
+  <text x="120" y="539"><tspan x="120" dy="-8">Überspringen,</tspan><tspan x="120" dy="16">Fehler im Log</tspan></text>
+  <path class="ln" d="M255,539 H220"/><text class="lbl" x="230" y="530">ja</text>
 </svg>
 <figcaption>Ablauf je Laufwerk in Invoke-DriveMapping.ps1</figcaption></figure>
-<p>Das Skript arbeitet alle Laufwerke pro Durchlauf ab und wiederholt nur die noch offenen. Ist <code>Enabled = 0</code> gesetzt oder keine Zuordnung vorhanden, endet es sofort mit Exit 0. Ist der Buchstabe durch ein lokales Laufwerk belegt, wird er mit einem Fehler im Log übersprungen.</p>
+<p>Das Skript trennt zuerst nicht mehr konfigurierte Laufwerke (siehe unten). Danach arbeitet es alle Laufwerke pro Durchlauf ab und wiederholt nur die noch offenen. Ist <code>Enabled = 0</code> gesetzt, endet es sofort mit Exit 0, ohne etwas zu trennen; ist keine Zuordnung vorhanden, endet es nach dem Trennen mit Exit 0. Ist der Buchstabe durch ein lokales Laufwerk belegt, wird er mit einem Fehler im Log übersprungen.</p>
+<h3 id="entfernte-laufwerke-trennen">Entfernte Laufwerke trennen</h3>
+<p>Welche Laufwerke das Skript verbunden hat, merkt es sich pro Benutzer in <code>%LOCALAPPDATA%\DriveMapping\Managed.json</code> (Buchstabe und aufgelöster Pfad). Bei jedem Lauf vergleicht es diese Liste mit der Konfiguration:</p>
+<table>
+<thead><tr><th>Lage</th><th>Ergebnis</th></tr></thead>
+<tbody>
+<tr><td>Buchstabe in der Liste, nicht mehr konfiguriert, noch mit dem gemerkten Pfad verbunden</td><td>wird getrennt (auch eine dauerhaft gespeicherte Verbindung) und aus der Liste entfernt</td></tr>
+<tr><td>Buchstabe in der Liste, nicht mehr konfiguriert, inzwischen mit anderem Pfad oder gar nicht verbunden</td><td>wird nicht angefasst, nur aus der Liste entfernt</td></tr>
+<tr><td>Trennen schlägt fehl, z. B. wegen geöffneter Dateien</td><td>bleibt in der Liste, der nächste Lauf versucht es erneut</td></tr>
+<tr><td>Laufwerk, das der Benutzer selbst verbunden hat</td><td>steht nicht in der Liste und wird nie getrennt</td></tr>
+<tr><td>Buchstabe weiter konfiguriert, Server gerade nicht erreichbar</td><td>bleibt in der Liste</td></tr>
+</tbody>
+</table>
+<p>Bei <code>Enabled = 0</code> wird nichts getrennt. Laufwerke, die vor dieser Version verbunden wurden, stehen erst nach dem ersten Lauf in der Liste; nimmt man ihre Konfiguration schon vorher weg, werden sie nicht getrennt. Wer die Statusdatei löscht, schaltet das Trennen bis zum nächsten Verbinden ab.</p>
 <h2 id="logging-und-fehlersuche">Logging und Fehlersuche</h2>
-<p>Das Log liegt pro Benutzer unter <code>%LOCALAPPDATA%\DriveMapping\DriveMapping.log</code> und wird ab 1 MB nach <code>DriveMapping.log.old</code> rotiert. Jede Zeile trägt Zeitstempel und Stufe (INFO, WARN, ERROR).</p>
+<p>Das Log liegt pro Benutzer unter <code>%LOCALAPPDATA%\DriveMapping\DriveMapping.log</code> und ist auf 256 KB begrenzt (<code>$LogMaxKB</code> im Skript). Wird die Grenze überschritten, verwirft das Skript die ältere Hälfte der Zeilen; es gibt keine zweite Datei. Eine <code>DriveMapping.log.old</code> aus früheren Versionen wird beim nächsten Lauf gelöscht. Jede Zeile trägt Zeitstempel und Stufe (INFO, WARN, ERROR).</p>
 <table>
 <thead><tr><th>Exit-Code</th><th>Bedeutung</th></tr></thead>
 <tbody>
@@ -276,13 +293,15 @@ footer.doc { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 1
 <tr><td><code>(445) nicht erreichbar</code></td><td>Kein Netz, VPN noch nicht verbunden, Firewall</td><td>Der Netzwerk-Auslöser startet das Skript nach dem VPN-Aufbau erneut</td></tr>
 <tr><td><code>durch ein lokales Laufwerk belegt</code></td><td>Buchstabe von USB-Stick, Kartenleser oder Partition belegt</td><td>Anderen Buchstaben wählen</td></tr>
 <tr><td><code>Fehler beim Verbinden …</code></td><td>Rechte, falscher Pfad, Anmeldedaten</td><td>Pfad im Explorer testen, Fehlertext prüfen</td></tr>
+<tr><td><code>ist nicht mehr konfiguriert, getrennt</code></td><td>Laufwerk aus Plattformskript bzw. Richtlinie entfernt</td><td>nichts, gewollt</td></tr>
+<tr><td><code>Trennen fehlgeschlagen</code></td><td>Dateien auf dem Laufwerk geöffnet</td><td>nächster Lauf versucht es erneut</td></tr>
 </tbody>
 </table>
 <p>Nützliche Prüfungen:</p>
-<ul><li>Aufgabe manuell starten: <code>Start-ScheduledTask -TaskName &#x27;Network Drive Mapping&#x27;</code></li><li>Letztes Ergebnis: <code>Get-ScheduledTaskInfo -TaskName &#x27;Network Drive Mapping&#x27;</code></li><li>Konfiguration ansehen: <code>&#x27;HKCU:\Software\Policies\DriveMapping&#x27;,&#x27;HKCU:\Software\DriveMapping&#x27; | % { Get-ItemProperty $_ -EA 0; Get-ChildItem &quot;$_\Drives&quot; -EA 0 | Get-ItemProperty }</code></li><li>Ergebnis des Plattformskripts: <code>C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\IntuneManagementExtension.log</code></li><li>Interaktiv testen: <code>powershell.exe -ExecutionPolicy Bypass -File C:\ProgramData\DriveMapping\Invoke-DriveMapping.ps1</code></li></ul>
+<ul><li>Aufgabe manuell starten: <code>Start-ScheduledTask -TaskName &#x27;Network Drive Mapping&#x27;</code></li><li>Letztes Ergebnis: <code>Get-ScheduledTaskInfo -TaskName &#x27;Network Drive Mapping&#x27;</code></li><li>Konfiguration ansehen: <code>&#x27;HKCU:\Software\Policies\DriveMapping&#x27;,&#x27;HKCU:\Software\DriveMapping&#x27; | % { Get-ItemProperty $_ -EA 0; Get-ChildItem &quot;$_\Drives&quot; -EA 0 | Get-ItemProperty }</code></li><li>Ergebnis des Plattformskripts: <code>C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\IntuneManagementExtension.log</code></li><li>Vom Skript verwaltete Laufwerke: <code>Get-Content &quot;$env:LOCALAPPDATA\DriveMapping\Managed.json&quot;</code></li><li>Interaktiv testen: <code>powershell.exe -ExecutionPolicy Bypass -File C:\ProgramData\DriveMapping\Invoke-DriveMapping.ps1</code></li></ul>
 <h2 id="sicherheit-unterschiede-und-grenzen">Sicherheit, Unterschiede und Grenzen</h2>
 <p><strong>Sicherheit</strong></p>
-<ul><li>Es werden keine Anmeldedaten gespeichert. Die Verbindung nutzt die Windows-Anmeldung des Benutzers (Kerberos/SSO); Freigaben mit eigenem Benutzer und Passwort werden nicht unterstützt.</li><li><code>HKCU\Software\Policies\DriveMapping</code> (ADMX) kann der Benutzer nur lesen. Wer verhindern will, dass Benutzer Laufwerke oder Einstellungen ändern, nimmt die ADMX-Vorlage und setzt dort auch die allgemeinen Einstellungen.</li><li><code>HKCU\Software\DriveMapping</code> (Plattformskripte) liegt nicht unter <code>Policies</code> und ist vom Benutzer änderbar. Er kann sich also eigene Laufwerke eintragen oder die Zuordnung mit <code>Enabled = 0</code> abschalten. Das bleibt bestehen: Ein Plattformskript läuft je Benutzer nur einmal und setzt danach nur seinen eigenen Buchstaben neu, wenn die Datei in Intune ersetzt wird.</li><li><code>Invoke-DriveMapping.ps1</code> schreibt und löscht keine Registry-Werte. Es trennt nur einen konfigurierten Buchstaben, der auf ein anderes Ziel zeigt; fremde Laufwerke bleiben unberührt.</li><li><code>C:\ProgramData\DriveMapping</code> erbt die Standardrechte; Benutzer können dort lesen, aber nicht schreiben.</li></ul>
+<ul><li>Es werden keine Anmeldedaten gespeichert. Die Verbindung nutzt die Windows-Anmeldung des Benutzers (Kerberos/SSO); Freigaben mit eigenem Benutzer und Passwort werden nicht unterstützt.</li><li><code>HKCU\Software\Policies\DriveMapping</code> (ADMX) kann der Benutzer nur lesen. Wer verhindern will, dass Benutzer Laufwerke oder Einstellungen ändern, nimmt die ADMX-Vorlage und setzt dort auch die allgemeinen Einstellungen.</li><li><code>HKCU\Software\DriveMapping</code> (Plattformskripte) liegt nicht unter <code>Policies</code> und ist vom Benutzer änderbar. Er kann sich also eigene Laufwerke eintragen oder die Zuordnung mit <code>Enabled = 0</code> abschalten. Das bleibt bestehen: Ein Plattformskript läuft je Benutzer nur einmal und setzt danach nur seinen eigenen Buchstaben neu, wenn die Datei in Intune ersetzt wird.</li><li><code>Invoke-DriveMapping.ps1</code> schreibt und löscht keine Registry-Werte. Es trennt nur einen konfigurierten Buchstaben, der auf ein anderes Ziel zeigt, und Laufwerke, die es selbst verbunden hat und die nicht mehr konfiguriert sind; vom Benutzer verbundene Laufwerke bleiben unberührt.</li><li><code>C:\ProgramData\DriveMapping</code> erbt die Standardrechte; Benutzer können dort lesen, aber nicht schreiben.</li></ul>
 <p><strong>Unterschiede zum Original</strong></p>
 <table>
 <thead><tr><th>Thema</th><th>Original-Tool</th><th>Skript</th></tr></thead>
@@ -298,7 +317,7 @@ footer.doc { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 1
 <p><strong>Grenzen</strong></p>
 <ul><li>Kein regelmäßiges Nachprüfen ohne Auslöser. Bei Bedarf der Aufgabe einen Zeitauslöser hinzufügen, etwa alle 30 Minuten.</li><li>Der Erreichbarkeitstest prüft nur TCP 445, keine Freigaberechte.</li><li>Die erste Version mit ADMX-Konfiguration wurde am 25.11.2026 auf einem Testgerät erfolgreich getestet. Der aktuelle Stand mit <code>HKCU\Software\DriveMapping</code>, den generierten Plattformskripten und der ADMX-Vorlage ist bisher nur mit nachgebildeter Registry bzw. per XML-Prüfung getestet; die ADMX wurde noch nicht in Intune oder im Gruppenrichtlinien-Editor geladen. Vor dem breiten Rollout auf einem Testgerät prüfen und zuerst an eine Pilotgruppe verteilen.</li></ul>
 </main>
-<footer class="doc"><span>Powered by WENDE.IT · Marco Wende</span><span>github.com/mwende/NetworkMappingTool · erzeugt 02.12.2026</span></footer>
+<footer class="doc"><span>Powered by WENDE.IT · Marco Wende</span><span>github.com/mwende/NetworkMappingTool · erzeugt 04.12.2026</span></footer>
 </div>
 </body>
 </html>

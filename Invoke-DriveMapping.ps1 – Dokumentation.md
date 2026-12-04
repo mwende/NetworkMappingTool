@@ -1,6 +1,6 @@
 # Invoke-DriveMapping.ps1 – Dokumentation
 
-Nov 27, 2026 · @Marco Wende
+4. Dezember 2026 · @Marco Wende
 
 ## Überblick
 
@@ -16,6 +16,7 @@ Den alten Key des Original-Tools (`weatherlights.com`) und dessen ADMX verwendet
 - Verbindet über `WScript.Network.MapNetworkDrive`, dieselbe Windows-API (`WNetAddConnection2`) wie das Original.
 - Läuft als geplante Aufgabe bei Anmeldung und bei jeder neuen Netzwerkverbindung, zum Beispiel VPN oder WLAN-Wechsel.
 - Ändert nur die konfigurierten Laufwerksbuchstaben. `Invoke-DriveMapping.ps1` selbst schreibt und löscht keine Registry-Werte; das machen Plattformskript bzw. Richtlinie.
+- Trennt Laufwerke, die es selbst verbunden hat und die nicht mehr konfiguriert sind (siehe „Entfernte Laufwerke trennen“).
 
 ## Voraussetzungen
 
@@ -45,7 +46,7 @@ Umgebungsvariablen im Pfad wie `%USERNAME%` werden beim Verbinden aufgelöst. Di
 | `RetryDelaySec` | DWORD | `6` | Sekunden zwischen den Versuchen |
 | `Drives\<X>\ConfigGenerated` | REG_SZ | – | Zeitstempel des Plattformskripts, das dieses Laufwerk geschrieben hat, nur zur Kontrolle |
 
-Im Skript selbst lassen sich anpassen: `$TaskName`, `$InstallDir` (`C:\ProgramData\DriveMapping`) und `$LogFile`.
+Im Skript selbst lassen sich anpassen: `$TaskName`, `$InstallDir` (`C:\ProgramData\DriveMapping`), `$LogFile` und `$LogMaxKB` (Höchstgröße des Logs, Standard 256 KB).
 
 ### Plattformskript erzeugen
 
@@ -73,7 +74,7 @@ Das Hinzufügen-Skript prüft, ob die Zuordnung schon besteht. Das Verbinden üb
 
 Der Vergleich ignoriert Groß-/Kleinschreibung und einen abschließenden `\`. Ein neues Laufwerk erscheint also nicht sofort nach dem Plattformskript, sondern beim nächsten Auslöser. Sofort verbinden lässt es sich über die Startmenü-Verknüpfung „Netzlaufwerke verbinden“ oder mit `Start-ScheduledTask -TaskName 'Network Drive Mapping'`.
 
-Wird ein Laufwerk nicht mehr gebraucht, reicht es nicht, das Plattformskript in Intune zu löschen; der Registry-Eintrag bleibt dann bestehen. Stattdessen ein Entfernen-Skript für diesen Buchstaben an dieselbe Gruppe verteilen.
+Wird ein Laufwerk nicht mehr gebraucht, reicht es nicht, das Plattformskript in Intune zu löschen; der Registry-Eintrag bleibt dann bestehen und das Laufwerk wird weiter verbunden. Stattdessen ein Entfernen-Skript für diesen Buchstaben an dieselbe Gruppe verteilen.
 
 ### Alternative: ADMX-Vorlage
 
@@ -104,11 +105,11 @@ Unterschiede zu den Plattformskripten:
 | --- | --- | --- |
 | Registry-Key | `HKCU\Software\DriveMapping` | `HKCU\Software\Policies\DriveMapping` |
 | Vom Benutzer änderbar | ja | nein, nur lesbar |
-| Laufwerk entfernen | eigenes Entfernen-Skript nötig | Richtlinie zurücknehmen; der Eintrag wird entfernt |
+| Laufwerk entfernen | eigenes Entfernen-Skript nötig | Richtlinie zurücknehmen; der Eintrag wird entfernt, das Laufwerk beim nächsten Lauf getrennt |
 | Änderung ausrollen | Skriptdatei in Intune ersetzen | Wert im Profil ändern |
 | Allgemeine Einstellungen | nicht vorgesehen | Richtlinie „Allgemeine Einstellungen“ |
 
-Wird eine Laufwerksrichtlinie zurückgenommen, verbindet `Invoke-DriveMapping.ps1` den Buchstaben nicht mehr. Eine bestehende Verbindung bleibt aber bis zur Abmeldung bestehen, bei `MapPersistent = 1` dauerhaft; das Skript trennt nie selbst.
+Wird eine Laufwerksrichtlinie zurückgenommen, trennt `Invoke-DriveMapping.ps1` das Laufwerk beim nächsten Lauf, also bei der nächsten Anmeldung oder Netzwerkänderung.
 
 ## Bereitstellung über Intune
 
@@ -155,7 +156,8 @@ flowchart TD
     A([Auslöser: Anmeldung, Netzwerkänderung oder Verknüpfung]) --> B{Enabled = 0?}
     B -- ja --> Z([Ende, Exit 0])
     B -- nein --> C[Laufwerke aus Policies\DriveMapping und DriveMapping lesen, Richtlinie gewinnt]
-    C --> D{Buchstabe schon mit diesem Pfad verbunden?}
+    C --> X[nicht mehr konfigurierte, selbst verbundene Laufwerke trennen]
+    X --> D{Buchstabe schon mit diesem Pfad verbunden?}
     D -- ja --> OK([fertig])
     D -- nein --> E{Server auf TCP 445 erreichbar?}
     E -- nein --> W[warten RetryDelaySec, bis RetryCount Versuche] --> D
@@ -167,11 +169,25 @@ flowchart TD
     H --> OK
 ```
 
-Das Skript arbeitet alle Laufwerke pro Durchlauf ab und wiederholt nur die noch offenen. Ist `Enabled = 0` gesetzt oder keine Zuordnung vorhanden, endet es sofort mit Exit 0. Ist der Buchstabe durch ein lokales Laufwerk belegt, wird er mit einem Fehler im Log übersprungen.
+Das Skript trennt zuerst nicht mehr konfigurierte Laufwerke (siehe unten). Danach arbeitet es alle Laufwerke pro Durchlauf ab und wiederholt nur die noch offenen. Ist `Enabled = 0` gesetzt, endet es sofort mit Exit 0, ohne etwas zu trennen; ist keine Zuordnung vorhanden, endet es nach dem Trennen mit Exit 0. Ist der Buchstabe durch ein lokales Laufwerk belegt, wird er mit einem Fehler im Log übersprungen.
+
+### Entfernte Laufwerke trennen
+
+Welche Laufwerke das Skript verbunden hat, merkt es sich pro Benutzer in `%LOCALAPPDATA%\DriveMapping\Managed.json` (Buchstabe und aufgelöster Pfad). Bei jedem Lauf vergleicht es diese Liste mit der Konfiguration:
+
+| Lage | Ergebnis |
+| --- | --- |
+| Buchstabe in der Liste, nicht mehr konfiguriert, noch mit dem gemerkten Pfad verbunden | wird getrennt (auch eine dauerhaft gespeicherte Verbindung) und aus der Liste entfernt |
+| Buchstabe in der Liste, nicht mehr konfiguriert, inzwischen mit anderem Pfad oder gar nicht verbunden | wird nicht angefasst, nur aus der Liste entfernt |
+| Trennen schlägt fehl, z. B. wegen geöffneter Dateien | bleibt in der Liste, der nächste Lauf versucht es erneut |
+| Laufwerk, das der Benutzer selbst verbunden hat | steht nicht in der Liste und wird nie getrennt |
+| Buchstabe weiter konfiguriert, Server gerade nicht erreichbar | bleibt in der Liste |
+
+Bei `Enabled = 0` wird nichts getrennt. Laufwerke, die vor dieser Version verbunden wurden, stehen erst nach dem ersten Lauf in der Liste; nimmt man ihre Konfiguration schon vorher weg, werden sie nicht getrennt. Wer die Statusdatei löscht, schaltet das Trennen bis zum nächsten Verbinden ab.
 
 ## Logging und Fehlersuche
 
-Das Log liegt pro Benutzer unter `%LOCALAPPDATA%\DriveMapping\DriveMapping.log` und wird ab 1 MB nach `DriveMapping.log.old` rotiert. Jede Zeile trägt Zeitstempel und Stufe (INFO, WARN, ERROR).
+Das Log liegt pro Benutzer unter `%LOCALAPPDATA%\DriveMapping\DriveMapping.log` und ist auf 256 KB begrenzt (`$LogMaxKB` im Skript). Wird die Grenze überschritten, verwirft das Skript die ältere Hälfte der Zeilen; es gibt keine zweite Datei. Eine `DriveMapping.log.old` aus früheren Versionen wird beim nächsten Lauf gelöscht. Jede Zeile trägt Zeitstempel und Stufe (INFO, WARN, ERROR).
 
 | Exit-Code | Bedeutung |
 | --- | --- |
@@ -184,6 +200,8 @@ Das Log liegt pro Benutzer unter `%LOCALAPPDATA%\DriveMapping\DriveMapping.log` 
 | `(445) nicht erreichbar` | Kein Netz, VPN noch nicht verbunden, Firewall | Der Netzwerk-Auslöser startet das Skript nach dem VPN-Aufbau erneut |
 | `durch ein lokales Laufwerk belegt` | Buchstabe von USB-Stick, Kartenleser oder Partition belegt | Anderen Buchstaben wählen |
 | `Fehler beim Verbinden …` | Rechte, falscher Pfad, Anmeldedaten | Pfad im Explorer testen, Fehlertext prüfen |
+| `ist nicht mehr konfiguriert, getrennt` | Laufwerk aus Plattformskript bzw. Richtlinie entfernt | nichts, gewollt |
+| `Trennen fehlgeschlagen` | Dateien auf dem Laufwerk geöffnet | nächster Lauf versucht es erneut |
 
 Nützliche Prüfungen:
 
@@ -191,6 +209,7 @@ Nützliche Prüfungen:
 - Letztes Ergebnis: `Get-ScheduledTaskInfo -TaskName 'Network Drive Mapping'`
 - Konfiguration ansehen: `'HKCU:\Software\Policies\DriveMapping','HKCU:\Software\DriveMapping' | % { Get-ItemProperty $_ -EA 0; Get-ChildItem "$_\Drives" -EA 0 | Get-ItemProperty }`
 - Ergebnis des Plattformskripts: `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\IntuneManagementExtension.log`
+- Vom Skript verwaltete Laufwerke: `Get-Content "$env:LOCALAPPDATA\DriveMapping\Managed.json"`
 - Interaktiv testen: `powershell.exe -ExecutionPolicy Bypass -File C:\ProgramData\DriveMapping\Invoke-DriveMapping.ps1`
 
 ## Sicherheit, Unterschiede und Grenzen
@@ -200,7 +219,7 @@ Nützliche Prüfungen:
 - Es werden keine Anmeldedaten gespeichert. Die Verbindung nutzt die Windows-Anmeldung des Benutzers (Kerberos/SSO); Freigaben mit eigenem Benutzer und Passwort werden nicht unterstützt.
 - `HKCU\Software\Policies\DriveMapping` (ADMX) kann der Benutzer nur lesen. Wer verhindern will, dass Benutzer Laufwerke oder Einstellungen ändern, nimmt die ADMX-Vorlage und setzt dort auch die allgemeinen Einstellungen.
 - `HKCU\Software\DriveMapping` (Plattformskripte) liegt nicht unter `Policies` und ist vom Benutzer änderbar. Er kann sich also eigene Laufwerke eintragen oder die Zuordnung mit `Enabled = 0` abschalten. Das bleibt bestehen: Ein Plattformskript läuft je Benutzer nur einmal und setzt danach nur seinen eigenen Buchstaben neu, wenn die Datei in Intune ersetzt wird.
-- `Invoke-DriveMapping.ps1` schreibt und löscht keine Registry-Werte. Es trennt nur einen konfigurierten Buchstaben, der auf ein anderes Ziel zeigt; fremde Laufwerke bleiben unberührt.
+- `Invoke-DriveMapping.ps1` schreibt und löscht keine Registry-Werte. Es trennt nur einen konfigurierten Buchstaben, der auf ein anderes Ziel zeigt, und Laufwerke, die es selbst verbunden hat und die nicht mehr konfiguriert sind; vom Benutzer verbundene Laufwerke bleiben unberührt.
 - `C:\ProgramData\DriveMapping` erbt die Standardrechte; Benutzer können dort lesen, aber nicht schreiben.
 
 **Unterschiede zum Original**

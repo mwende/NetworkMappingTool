@@ -22,8 +22,11 @@
       -ShowResult       Wie ohne Parameter, zeigt am Ende ein Ergebnisfenster
                         (wird von der Startmenü-Verknüpfung genutzt)
 
-    Das Skript schreibt und löscht keine Registry-Werte und fasst nur die
-    konfigurierten Laufwerksbuchstaben an.
+    Das Skript schreibt und löscht keine Registry-Werte. Welche Laufwerke es
+    verbunden hat, merkt es sich in %LOCALAPPDATA%\DriveMapping\Managed.json.
+    Fällt ein Buchstabe aus der Konfiguration, trennt es ihn beim nächsten Lauf,
+    aber nur, wenn er noch auf den gemerkten Pfad zeigt. Andere Laufwerke
+    fasst es nicht an.
 #>
 [CmdletBinding()]
 param(
@@ -40,6 +43,8 @@ $ConfigRoot   = 'HKCU:\Software\DriveMapping'            # Plattformskripte
 $InstallDir   = Join-Path $env:ProgramData 'DriveMapping'
 $TaskName     = 'Network Drive Mapping'
 $LogFile      = Join-Path $env:LOCALAPPDATA 'DriveMapping\DriveMapping.log'
+$LogMaxKB     = 256   # Höchstgröße des Logs; darüber werden die ältesten Zeilen verworfen
+$StateFile    = Join-Path $env:LOCALAPPDATA 'DriveMapping\Managed.json'   # vom Skript verbundene Laufwerke
 # Startmenü für alle Benutzer (C:\ProgramData\Microsoft\Windows\Start Menu\Programs)
 $ShortcutPath = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Netzlaufwerke verbinden.lnk'
 
@@ -63,9 +68,14 @@ function Write-Log {
     param([string]$Message, [ValidateSet('INFO','WARN','ERROR')][string]$Level = 'INFO')
     $dir = Split-Path $LogFile
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-    if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 1MB) {
-        Move-Item $LogFile "$LogFile.old" -Force
+    if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt $LogMaxKB * 1KB) {
+        # Nur die neuere Hälfte behalten, damit das Log nie über $LogMaxKB wächst
+        $lines = @(Get-Content -Path $LogFile -Encoding UTF8)
+        $keep  = $lines | Select-Object -Last ([math]::Floor($lines.Count / 2))
+        Set-Content -Path $LogFile -Value $keep -Encoding UTF8
     }
+    # Rotationsdatei früherer Versionen aufräumen
+    if (Test-Path "$LogFile.old") { Remove-Item "$LogFile.old" -Force -ErrorAction SilentlyContinue }
     "{0:yyyy-MM-dd HH:mm:ss} [{1}] {2}" -f (Get-Date), $Level, $Message | Add-Content -Path $LogFile -Encoding UTF8
 }
 
@@ -76,6 +86,29 @@ function Show-Result {
     $icon = if ($IsError) { 48 } else { 64 }   # 48 = Warnung, 64 = Info
     $shell = New-Object -ComObject WScript.Shell
     [void]$shell.Popup($Text, 30, 'Netzlaufwerke', $icon)   # schließt nach 30 s von selbst
+}
+
+function Get-ManagedState {
+    # Buchstabe -> UNC-Pfad der Laufwerke, die dieses Skript verbunden hat
+    $state = @{}
+    if (Test-Path $StateFile) {
+        try {
+            $obj = Get-Content -Path $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($p in $obj.PSObject.Properties) { $state[$p.Name.ToUpper()] = [string]$p.Value }
+        } catch {
+            Write-Log "Statusdatei $StateFile ist nicht lesbar und wird neu angelegt: $($_.Exception.Message)" 'WARN'
+        }
+    }
+    return $state
+}
+
+function Save-ManagedState {
+    param([hashtable]$State)
+    $dir = Split-Path $StateFile
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $sorted = [ordered]@{}
+    foreach ($k in ($State.Keys | Sort-Object)) { $sorted[$k] = $State[$k] }
+    ([pscustomobject]$sorted | ConvertTo-Json) | Set-Content -Path $StateFile -Encoding UTF8
 }
 
 function Get-PolicyValue {
@@ -203,17 +236,54 @@ $persistent = [bool][int](Get-PolicyValue -Name 'MapPersistent' -Default ([int]$
 $retryCount = [int](Get-PolicyValue -Name 'RetryCount' -Default $Defaults.RetryCount)
 $retryDelay = [int](Get-PolicyValue -Name 'RetryDelaySec' -Default $Defaults.RetryDelaySec)
 $mappings   = @(Get-DriveMappings)
+$net        = New-Object -ComObject WScript.Network
+$done       = [System.Collections.Generic.List[string]]::new()   # für das Ergebnisfenster
+$skipped    = [System.Collections.Generic.List[string]]::new()
+$removed    = [System.Collections.Generic.List[string]]::new()
+$connected  = @{}                                                # Buchstabe -> Pfad, in diesem Lauf verbunden
+
+# ---------------------------------------------------------------------------
+# Nicht mehr konfigurierte Laufwerke trennen
+# Nur Buchstaben aus der Statusdatei, und nur wenn sie noch auf den gemerkten
+# Pfad zeigen. Vom Benutzer selbst verbundene Laufwerke bleiben unberührt.
+# ---------------------------------------------------------------------------
+$managed    = Get-ManagedState
+$configured = @{}
+foreach ($m in $mappings) { $configured[$m.Letter] = $true }
+$current    = Get-CurrentMappings
+
+foreach ($letter in @($managed.Keys)) {
+    if ($configured.ContainsKey($letter)) { continue }
+    $drive = "$($letter):"
+    $was   = $managed[$letter]
+    if ($current.ContainsKey($letter) -and $current[$letter].TrimEnd('\') -ieq $was) {
+        try {
+            $net.RemoveNetworkDrive($drive, $true, $true)
+            Write-Log "$drive -> $was ist nicht mehr konfiguriert, getrennt."
+            $removed.Add("$drive  $was")
+            $managed.Remove($letter)
+        }
+        catch {
+            # bleibt in der Statusdatei, nächster Lauf versucht es erneut
+            Write-Log "$drive -> $was ist nicht mehr konfiguriert, Trennen fehlgeschlagen: $($_.Exception.Message)" 'ERROR'
+        }
+    }
+    else {
+        Write-Log "$drive ist nicht mehr konfiguriert und nicht mehr mit $was verbunden, nichts zu trennen."
+        $managed.Remove($letter)
+    }
+}
 
 if ($mappings.Count -eq 0) {
+    Save-ManagedState $managed
     Write-Log 'Keine Laufwerkszuordnungen konfiguriert.' 'WARN'
-    Show-Result "Es sind keine Netzlaufwerke konfiguriert.`nBitte an die IT wenden, falls Laufwerke fehlen." -IsError
+    $msg = "Es sind keine Netzlaufwerke konfiguriert.`nBitte an die IT wenden, falls Laufwerke fehlen."
+    if ($removed.Count -gt 0) { $msg = "Getrennt (nicht mehr konfiguriert):`n  " + ($removed -join "`n  ") + "`n`n" + $msg }
+    Show-Result $msg -IsError
     exit 0
 }
 
 Write-Log "Start: $($mappings.Count) Zuordnung(en), Persistent=$persistent, Benutzer=$env:USERNAME"
-$net = New-Object -ComObject WScript.Network
-$done    = [System.Collections.Generic.List[string]]::new()   # für das Ergebnisfenster
-$skipped = [System.Collections.Generic.List[string]]::new()
 $pending = [System.Collections.Generic.List[object]]::new()
 $mappings | ForEach-Object { $pending.Add($_) }
 
@@ -228,6 +298,7 @@ for ($attempt = 1; $attempt -le $retryCount -and $pending.Count -gt 0; $attempt+
         if ($current.ContainsKey($m.Letter) -and $current[$m.Letter].TrimEnd('\') -ieq $path) {
             Write-Log "$drive ist bereits mit $path verbunden."
             $done.Add("$drive  $path")
+            $connected[$m.Letter] = $path
             [void]$pending.Remove($m)
             continue
         }
@@ -255,6 +326,7 @@ for ($attempt = 1; $attempt -le $retryCount -and $pending.Count -gt 0; $attempt+
             $net.MapNetworkDrive($drive, $path, $persistent)
             Write-Log "$drive -> $path verbunden."
             $done.Add("$drive  $path")
+            $connected[$m.Letter] = $path
             [void]$pending.Remove($m)
         }
         catch {
@@ -267,7 +339,13 @@ for ($attempt = 1; $attempt -le $retryCount -and $pending.Count -gt 0; $attempt+
 
 foreach ($m in $pending) { $skipped.Add("$($m.Letter):  Server nicht erreichbar oder Fehler") }
 
+# Statusdatei: in diesem Lauf verbundene Laufwerke merken. Konfigurierte, aber
+# gerade nicht erreichbare Laufwerke behalten ihren bisherigen Eintrag.
+foreach ($letter in $connected.Keys) { $managed[$letter] = $connected[$letter] }
+Save-ManagedState $managed
+
 $msg = ''
+if ($removed.Count -gt 0) { $msg += "Getrennt (nicht mehr konfiguriert):`n  " + ($removed -join "`n  ") + "`n`n" }
 if ($done.Count -gt 0)    { $msg += "Verbunden:`n  " + ($done -join "`n  ") + "`n`n" }
 if ($skipped.Count -gt 0) { $msg += "Nicht verbunden:`n  " + ($skipped -join "`n  ") + "`n`nIm Büro oder per VPN erneut versuchen. Log: $LogFile" }
 
